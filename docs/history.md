@@ -2,6 +2,43 @@
 
 Batch plans, round results and the state of the project as CLAUDE.md said it, moved out word for word on 2026-11-07. Calibration rounds are in `docs/calibration-rounds.md`.
 
+## Batches I and J, rounds 11-17 (2026-11-21 to 2026-11-22): merged 2026-12-01
+
+Release builds, one per round. The APKs and checklists are in
+`Milestones/2026-11-21-batchI/` (round 11) and `Milestones/2026-11-21-batchJ/`
+(rounds 12-17). Ryan didn't write the results down item by item. On 2026-12-01 he
+said the rounds passed, and that anything found later gets fixed then. `main` was
+checked to be the same as `batchJ-test` (round 17), file for file, before the
+template cleanup went in.
+
+- Round 11 (Batch I): anchored calibration in release builds, with a built-in
+  controller tip and bias on a new install; every build signed with the PianoGlass
+  key. Keys were found 150 degrees off once after a recenter and the log was already
+  gone, which became #38.
+- Round 12: the release log file and a "set up again" banner when the keys land
+  somewhere a piano can't be (#38), the simpler status strip that stays put (#37),
+  song first then hand (#39), the "Your song" tag (#40), and the A0 shortcuts gone (#41).
+- Round 13: keys hidden until the launch recenter, the Meta button glow, and playing
+  without a MIDI keyboard (#44), with the unplug popup and Resume.
+- Rounds 14-17: the Meta button glow moved onto the real button in small steps (#42),
+  the count-in circle with metronome clicks and the glide back to the beat, keys
+  lighting in their hand's colour, the "Play in time" button, and wait mode counting
+  notes played too early as wrong.
+
+Merged on 2026-12-01 through PRs #48-#58, in this order: `batchI-release-calib`,
+`batchI-signing`, `glossary-releases`, `batchJ-logs` (Closes #38),
+`batchJ-status-strip` (#37), `batchJ-no-chords` (#41), `batchJ-your-songs` (#40),
+`batchJ-hide-keys`, `batchJ-meta-button` (#42), `batchJ-song-hand` (#39),
+`batchJ-no-piano` (#44). GitHub called `batchJ-song-hand` and `batchJ-no-piano`
+conflicted because each had two merge bases; merging `main` into each first went
+through with no hand edits. `drop-template-packages` (#59) also went in: it drops
+the Unity template's tutorial files, Visual Scripting and Collab, and all 876
+EditMode tests passed. `batchH-readme` needed nothing: its README text came in with
+PR #36.
+
+Still not done: a release build frame rate reading (round 11's logcat only kept the
+last 20 seconds). It is measured in the study dry run instead.
+
 ## Round 10 (2026-11-21): 4 pass, 1 not run
 
 Development build of `batchH-test2`. Logs: `Milestones/2026-11-21-batchH/round10/`
