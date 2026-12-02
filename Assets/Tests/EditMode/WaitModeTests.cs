@@ -318,7 +318,8 @@ namespace PianoGlass.Tests.EditMode
         {
             Suggestion s = SuggestionPicker.Pick(100, 80, AttemptRecord.BothHands, new List<BarGroup>(), false, false, AttemptRecord.Wait);
             Assert.AreEqual(SuggestionRule.PlayInTime, s.Rule);
-            Assert.AreEqual(SuggestionAction.None, s.Action);
+            Assert.AreEqual(SuggestionAction.PlayInTime, s.Action);
+            StringAssert.DoesNotContain("A0", s.Message, "the piano shortcuts are gone (#41)");
         }
 
         [Test]
@@ -329,14 +330,6 @@ namespace PianoGlass.Tests.EditMode
             Suggestion s = SuggestionPicker.Pick(90, 80, AttemptRecord.BothHands, BarGrouping.Build(bars), false, false, AttemptRecord.Wait);
             Assert.AreEqual(SuggestionRule.WeakBars, s.Rule);
         }
-
-        [Test]
-        public void ATempoChordCarriesOnForWaitMode()
-        {
-            Assert.AreEqual(ChordAction.ToggleWait, TransportChord.OnNoteOn(TransportChord.D1, n => n == TransportChord.A0));
-            Assert.AreEqual(ChordAction.None, TransportChord.OnNoteOn(TransportChord.D1, n => false));
-        }
-
         // ---- The clock ------------------------------------------------------
 
         private SongClock _clock;
