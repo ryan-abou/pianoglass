@@ -18,6 +18,16 @@ The script exits with Unity's own exit code — 0 succeeded, 1 failed — and pr
 every `[PianoGlassBuild]` line from the log, which is the whole story without
 wading through Unity's tens of thousands of lines.
 
+Every build, release too, also writes its log to a file on the headset
+(`SessionLog`, #38): logcat only held the last 20 seconds of round 11. Normal log
+lines carry no stack trace (Player Settings, Stack Trace), so logcat holds more too.
+Each song that stops playing adds a `[Perf]` line: average frame rate, slow frames
+(over 20 ms) and the worst one. Pull the newest 10 files with:
+
+```powershell
+adb pull /sdcard/Android/data/com.ryanabourjeili.pianoglass/files/logs
+```
+
 **Do not invoke Unity.exe directly with `&`.** `Unity.exe` is a Windows GUI
 application, so PowerShell launches it and returns immediately without waiting.
 You get your prompt back in two seconds, an empty `$LASTEXITCODE`, and a log
@@ -35,6 +45,30 @@ Install and inspect:
 adb install -r Builds\PianoGlass.apk
 adb logcat -s PianoGlassMidi Unity
 ```
+
+## Signing key and version numbers
+
+Every build (dev and release) is signed with PianoGlass's own key, made on
+2026-11-21. It lives outside the repo in `C:\Dev\PianoGlass\Signing\`:
+`pianoglass.keystore` and `keystore-password.txt` (alias `pianoglass`). Never
+commit them. `BuildScript.cs` reads them for the build only and puts the
+settings back, so `ProjectSettings.asset` never holds the password.
+
+- **Keep a backup** of the whole `Signing` folder off this PC (USB stick or a
+  password manager). An update only installs over an app signed with the same
+  key: lose it and every tester has to uninstall, which wipes their
+  calibration and scores.
+- A release build with no key **fails**; a dev build with no key warns and uses
+  Unity's debug key (it then won't install over a release build).
+- The first install after switching keys needs `adb uninstall
+  com.ryanabourjeili.pianoglass`, which wipes the app's files: pull
+  `files/` first and push `files/Songs/` back afterwards.
+
+Version numbers are in Player Settings (`bundleVersion`, and
+`AndroidBundleVersionCode` in `ProjectSettings.asset`). Before each GitHub
+release, raise both: the version name (0.1.0, 0.2.0 for new features, 0.1.1
+for fixes only, 1.0.0 for the version judges see) and the version code by 1.
+The headset refuses to install a lower version code over a higher one.
 
 ## The in-headset test checklist (development builds)
 
@@ -64,11 +98,19 @@ Marks survive a relaunch (`checklist_ticks.json`) and are logged as `[Checklist]
 or `FAIL` lines, so they sit on the logcat timeline next to everything else. Start the
 marks over: `adb shell rm /sdcard/Android/data/com.ryanabourjeili.pianoglass/files/checklist_ticks.json`.
 
+**The status strip and the test info panel (#37).** Players see one small
+status strip (`StatusStrip`): setup steps and problems, the keys' numbers while
+setting up (key width, span, nudge, turn), and the score like a game while
+playing (points, accuracy, perfect/great/good/miss/wrong, the last hit, a wrong
+note's name for 4 s). It is hidden when it has nothing to say and never follows
+the head. The old status panel (MIDI bridge, calibration readout) is now test
+info: release builds switch it off, and dev builds put it right of C8.
+
 **Recording mode** (hold the left grip, then press Y) switches off every debug
-overlay for milestone videos: the status panel (MIDI bridge, calibration readout)
-and this checklist; turning it off brings back whatever was showing. It is remembered across launches,
-so check you have turned it off before a test round: the calibration prompts are on
-the status panel. Unity's "Development Build" watermark does not show in the headset.
+overlay for milestone videos: the test info panel and this checklist; turning it
+off brings back whatever was showing. The strip stays, so recording mode shows
+exactly what a player sees. It is remembered across launches.
+Unity's "Development Build" watermark does not show in the headset.
 
 All of it is compiled out of release builds (`#if DEVELOPMENT_BUILD || UNITY_EDITOR`
 in `Assets/Scripts/DevTools/`), so it can never reach a study participant.

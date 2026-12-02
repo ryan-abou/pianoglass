@@ -20,10 +20,18 @@ namespace PianoGlass.Piano
     /// </summary>
     public sealed class LaunchResync : MonoBehaviour
     {
-        /// <summary>Both ways to recenter: the Meta button on a controller, or,
-        /// with hands, looking at a palm and pinching and holding (#5).</summary>
+        /// <summary>Both ways to recenter: the Meta button on the right
+        /// controller, said where it is (#42), or, with hands, looking at a
+        /// palm and pinching and holding (#5). A glow and a buzz on the
+        /// controller point at the button too (MetaButtonHint), and the
+        /// banner's picture shows it, so the words don't describe it any more
+        /// (round 16).</summary>
         public const string PromptLine =
-            "Hold the Meta button, or look at your palm and pinch and hold, to line up the keys";
+            "Hold the Meta button on your right controller\n" +
+            "<size=80%>Or look at your palm, then pinch and hold</size>";
+
+        /// <summary>The controller picture on the banner, canvas millimetres square.</summary>
+        public const float PictureMm = 140f;
 
         /// <summary>Show <see cref="PromptLine"/> now.</summary>
         public static bool WaitingForRecenter { get; private set; }
@@ -36,6 +44,7 @@ namespace PianoGlass.Piano
         private bool _hasLastHead;
         private float _askedAt;
         private RecenterPromptView _view;
+        private MetaButtonHint _hint;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Add()
@@ -47,13 +56,27 @@ namespace PianoGlass.Piano
             go.AddComponent<LaunchResync>();
         }
 
-        private void Start() => _flow = FindAnyObjectByType<CalibrationFlowController>();
+        private void Start()
+        {
+            _flow = FindAnyObjectByType<CalibrationFlowController>();
+            // Logged only, next to our own head-jump check (round 15): does the
+            // SDK's event fire on a Meta button recenter on the Quest 3, and when?
+            // Round 3 saw it fire for the app's own call, which moves nothing,
+            // so it doesn't end the prompt by itself yet.
+            if (OVRManager.display != null) OVRManager.display.RecenteredPose += OnSystemRecentered;
+        }
+
+        private void OnSystemRecentered() =>
+            Debug.Log($"[LaunchResync] system recenter event" +
+                      (WaitingForRecenter ? $", {Time.realtimeSinceStartup - _askedAt:0.0} s after asking" : ""));
 
         private void OnDestroy()
         {
+            if (OVRManager.display != null) OVRManager.display.RecenteredPose -= OnSystemRecentered;
             if (_session != null) _session.Transitioned -= OnTransitioned;
             WaitingForRecenter = false;
             if (_view != null) Destroy(_view.gameObject);
+            if (_hint != null) Destroy(_hint.gameObject);
         }
 
         private void LateUpdate()
@@ -86,6 +109,7 @@ namespace PianoGlass.Piano
             {
                 WaitingForRecenter = false;
                 if (_view != null) _view.Hide();
+                if (_hint != null) _hint.Done(); // one clear buzz, then gone
                 Debug.Log($"[LaunchResync] recentered {Time.realtimeSinceStartup - _askedAt:0.0} s after asking: " +
                           "prompt cleared, the keys line up now");
             }
@@ -107,9 +131,16 @@ namespace PianoGlass.Piano
             WaitingForRecenter = true;
             _askedAt = Time.realtimeSinceStartup;
             if (_view == null)
+            {
                 _view = RecenterPromptView.Create(FindAnyObjectByType<PianoGlass.UI.SongPicker>(FindObjectsInactive.Include),
                                                   PromptLine);
+                // Where the button is, as a picture too (round 15).
+                var assets = FindAnyObjectByType<MetaButtonHintAssets>();
+                if (_view != null && assets != null) _view.AddPicture(assets.diagram, PictureMm);
+            }
             if (_view != null) _view.Show();
+            if (_hint == null) _hint = MetaButtonHint.Create();
+            if (_hint != null) _hint.Show();
             else Debug.LogWarning("[LaunchResync] no song picker to borrow the glass from: no banner, only this log");
             Debug.Log($"[LaunchResync] saved anchor loaded with the head " +
                       $"{new Vector2(head.position.x, head.position.z).magnitude:0.00} m / " +
