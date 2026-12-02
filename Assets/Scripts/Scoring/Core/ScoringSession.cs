@@ -98,6 +98,26 @@ namespace PianoGlass.Scoring
         /// come one at a time.</summary>
         public Func<int, bool> IsHeld { get; set; }
 
+        /// <summary>Where the song was paused before a resume count-in backed
+        /// it up to the start of the beat (round 15). The notes before this
+        /// were already judged; played again, they aren't judged again, and
+        /// pressing one isn't a wrong note either.</summary>
+        public double ReplayUntil { get; set; } = double.NegativeInfinity;
+
+        /// <summary>A press of a note already judged before the back-up,
+        /// within the GOOD window of it: not scored at all.</summary>
+        private bool IsReplayPress(int pitch, double pressSongTime, double window)
+        {
+            if (pressSongTime > ReplayUntil + window) return false;
+            foreach (int i in _scorable)
+            {
+                SongNote n = Song.Notes[i];
+                if (n.StartTime >= ReplayUntil) break; // in start order
+                if (_judged[i] && n.Pitch == pitch && Math.Abs(pressSongTime - n.StartTime) <= window) return true;
+            }
+            return false;
+        }
+
         /// <param name="isPlayable">Whether a pitch is on the player's
         /// keyboard; null means every pitch is.</param>
         /// <param name="scoreNotesFrom">Song time before which notes are not
@@ -138,12 +158,12 @@ namespace PianoGlass.Scoring
         public void OnNoteOn(int pitch, double pressSongTime, double tempo)
         {
             NoteTempo(tempo);
+            double window = NoteJudge.WindowSongSeconds(Windows.goodMs, tempo);
             if (PitchOnly)
             {
-                OnNoteOnWaiting(pitch, pressSongTime);
+                OnNoteOnWaiting(pitch, pressSongTime, window, tempo);
                 return;
             }
-            double window = NoteJudge.WindowSongSeconds(Windows.goodMs, tempo);
 
             int match = -1;
             int nearestOther = -1;
@@ -179,6 +199,7 @@ namespace PianoGlass.Scoring
                                            pressSongTime, error, j));
                 return;
             }
+            if (IsReplayPress(pitch, pressSongTime, window)) return;
 
             var wrong = new WrongNote { pressedPitch = pitch, pressTime = pressSongTime };
             if (nearestOther >= 0)
@@ -203,7 +224,7 @@ namespace PianoGlass.Scoring
             WrongNotePlayed?.Invoke(wrong);
         }
 
-        private void OnNoteOnWaiting(int pitch, double pressSongTime)
+        private void OnNoteOnWaiting(int pitch, double pressSongTime, double window, double tempo)
         {
             double due = NextDueTime;
             if (double.IsPositiveInfinity(due)) return;
@@ -220,6 +241,26 @@ namespace PianoGlass.Scoring
 
             if (inChord)
             {
+                // Too early: a wrong note, an extra press before it was due,
+                // and it still has to be played when it comes (round 16: with
+                // memory fade it went in 5 s early, racing ahead of the song).
+                if (due - pressSongTime > WaitEarlySeconds * tempo + SameTimeSeconds)
+                {
+                    SongNote early = Song.Notes[first];
+                    var tooEarly = new WrongNote
+                    {
+                        kind = WrongNote.Extra, pressedPitch = pitch, pressTime = pressSongTime,
+                        expectedPitch = early.Pitch, expectedNoteIndex = first, bar = Song.BarOf(early.StartTime),
+                        errorMs = NoteJudge.ErrorMs(pressSongTime, due, tempo),
+                    };
+                    ExtraCount++;
+                    _run = 0;
+                    tooEarly.hand = HandOf(first);
+                    _wrong.Add(tooEarly);
+                    LastWrongNote = tooEarly;
+                    WrongNotePlayed?.Invoke(tooEarly);
+                    return;
+                }
                 _down.Add(pitch);
                 // Every key of the chord pressed since the last one, and still down.
                 foreach (int i in _scorable)
@@ -239,6 +280,7 @@ namespace PianoGlass.Scoring
                 _down.Clear();
                 return;
             }
+            if (IsReplayPress(pitch, pressSongTime, window)) return;
 
             SongNote awaited = Song.Notes[first];
             var wrong = new WrongNote
@@ -256,6 +298,11 @@ namespace PianoGlass.Scoring
 
         /// <summary>Notes this close together are one chord.</summary>
         private const double SameTimeSeconds = 1e-6;
+
+        /// <summary>Wait mode: how early, in real seconds, the awaited note
+        /// can be played before it reaches the keys. About when it is in
+        /// sight and close; any earlier is guessing ahead of the song.</summary>
+        public const double WaitEarlySeconds = 0.5;
 
         /// <summary>Song time of the earliest note not yet judged: where the
         /// clock holds in wait mode. +inf when every note is done.</summary>

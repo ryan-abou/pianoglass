@@ -54,6 +54,37 @@ namespace PianoGlass.Transport
         /// <summary>The song loaded.</summary>
         public SongData Song => current != null ? current.Song : null;
 
+        // ---- Resuming, and playing without a piano (#44) ------------------
+
+        /// <summary>A piano popup is up (PianoConnection): nothing starts
+        /// playing until the player answers it.</summary>
+        public static bool PlayBlocked { get; set; }
+
+        /// <summary>No-piano mode: notes fall and keys light up, nothing is
+        /// scored, and wait mode and memory fade are off (both need to hear
+        /// what was played).</summary>
+        public static bool NoPiano { get; private set; }
+
+        private readonly ResumeCountdown _countdown = new ResumeCountdown();
+        /// <summary>The count-in's glide back: from where it was paused to the beat.</summary>
+        private double _rewindFrom, _rewindTo;
+        private bool _rewinding;
+        /// <summary>Played since the top: a stop now is a pause part-way.</summary>
+        private bool _underWay;
+
+        private static double Now => Time.realtimeSinceStartupAsDouble;
+
+        /// <summary>3, 2, 1 before a paused song goes on.</summary>
+        public bool CountingDownToResume => _countdown.Running;
+        /// <summary>The count itself, for drawing its dots (ResumeCountdownView).</summary>
+        public ResumeCountdown Countdown => _countdown;
+        /// <summary>3, 2 or 1 while counting down, else 0.</summary>
+        public int CountdownNumber => _countdown.Number(Now);
+
+        /// <summary>Playing, counting down, or paused part-way: an unplug interrupts something.</summary>
+        public bool SongUnderWay =>
+            clock != null && (clock.IsPlaying || (_underWay && CurrentState != State.Finished));
+
         private void Awake()
         {
             if (clock == null) clock = FindAnyObjectByType<SongClock>();
@@ -95,6 +126,87 @@ namespace PianoGlass.Transport
             if (current != null) current.SongChanged -= StopAtTop;
         }
 
+        private void Update()
+        {
+            if (_countdown.Running && _rewinding && clock != null) Glide();
+            if (_countdown.Finished(Now) && clock != null)
+            {
+                if (_rewinding) FinishGlide(); // done by now (it is under a beat); only a guard
+
+                clock.Play();
+                Debug.Log($"[Transport] resumed at t = {clock.SongTime:0.00}s after the countdown");
+            }
+        }
+
+        /// <summary>Only a song paused part-way counts down; from the top it
+        /// has its lead-in already.
+        /// With the metronome on it is a count-in in the song's tempo: the
+        /// song backs up to the start of the beat it was paused in, and every
+        /// beat of the count has its own click (round 15, ResumeCountdown).</summary>
+        private void StartCountdown(string why)
+        {
+            SongData song = Song;
+            _rewinding = false;
+            if (metronome != null && metronome.IsOn && song != null && song.TempoMap.HasBeats && clock.TempoMultiplier > 0f)
+            {
+                double pausedAt = clock.SongTime;
+                ResumeCountdown.CountIn plan = ResumeCountdown.Plan(song.TempoMap, pausedAt, clock.TempoMultiplier);
+                double delay = metronome.OutputLatencySeconds;
+                _countdown.Start(Now, delay, plan.Step, plan.Beats);
+
+                // The highway glides back to the beat while the first beat shows.
+                _rewindFrom = pausedAt;
+                _rewindTo = plan.RewindTo;
+                _rewinding = _rewindTo < pausedAt - 1e-9;
+
+                // A click with every beat, and one more on the beat the song
+                // comes back in on: its own, the "play now".
+                var clicks = new double[plan.Beats + 1];
+                for (int i = 0; i < clicks.Length; i++) clicks[i] = delay + i * plan.Step;
+                metronome.CountIn(clicks, plan.OnBarLine, plan.RewindTo);
+                Debug.Log($"[Transport] resume count-in ({why}) at t = {pausedAt:0.00}s: {plan.Beats} beats of " +
+                          $"{plan.Step * 1000:0} ms ({plan.Seconds:0.00} s), back to the beat at {plan.RewindTo:0.00}s");
+                return;
+            }
+            _countdown.Start(Now);
+            Debug.Log($"[Transport] resume countdown ({why}) at t = {clock.SongTime:0.00}s");
+        }
+
+        /// <summary>The highway scrolling back to the beat: only drawn, so
+        /// nothing it passes on the way is judged or lit. At the end the song
+        /// itself backs up (round 15).</summary>
+        private void Glide()
+        {
+            double p = _countdown.GlideProgress(Now);
+            if (p >= 1.0) FinishGlide();
+            else clock.ShowAt(_rewindFrom + (_rewindTo - _rewindFrom) * p);
+        }
+
+        private void FinishGlide()
+        {
+            _rewinding = false;
+            clock.RewindForResume(_rewindTo);
+        }
+
+        private void CancelCountdown(string why)
+        {
+            if (!_countdown.Running) return;
+            _countdown.Cancel();
+            // Mid-glide: drawn where it really is again. After it, the song
+            // stays backed up at the beat, and the next resume starts there.
+            if (_rewinding && clock != null) clock.ShowAt(null);
+            _rewinding = false;
+            if (metronome != null) metronome.StopCountIn();
+            Debug.Log($"[Transport] resume countdown cancelled: {why}");
+        }
+
+        private bool Blocked(string what)
+        {
+            if (!PlayBlocked) return false;
+            Debug.Log($"[Transport] {what} ignored: the piano popup is up");
+            return true;
+        }
+
         /// <summary>False while the keyboard's placement isn't trustworthy --
         /// mid-calibration, or (later) while an anchor is unresolved. There's
         /// no visible highway to control then, and calibration owns the
@@ -109,19 +221,67 @@ namespace PianoGlass.Transport
             // fixed: before the confirm it is still awaited, after it the
             // confirm happened this frame.
             if (calibration.AwaitingConfirmation || calibration.ConfirmedThisFrame) return;
-            if (clock.IsPlaying) clock.Pause(); else clock.Play();
+            if (_countdown.Running)
+            {
+                CancelCountdown("paused again");
+                return;
+            }
+            if (clock.IsPlaying)
+            {
+                clock.Pause();
+                return;
+            }
+            if (Blocked("play")) return;
+            if (_underWay && CurrentState != State.Finished)
+            {
+                StartCountdown("Play");
+                return;
+            }
+            clock.Play();
+            _underWay = true;
         }
 
-        /// <summary>Stops the clock where it is.</summary>
+        /// <summary>Stops the clock where it is, and any resume countdown.</summary>
         public void Pause()
         {
+            CancelCountdown("paused");
             if (clock != null) clock.Pause();
+        }
+
+        /// <summary>The popup's Resume (or Continue without piano): from
+        /// exactly where it stopped, after the countdown.</summary>
+        public void ResumeAfterPopup()
+        {
+            if (!CanAcceptInput || clock == null || clock.IsPlaying || _countdown.Running) return;
+            if (_underWay && CurrentState != State.Finished) StartCountdown("piano popup");
+        }
+
+        /// <summary>Turns no-piano mode on or off. On also turns wait mode and
+        /// memory fade off: both go by what was played.</summary>
+        public void SetNoPiano(bool on)
+        {
+            if (NoPiano == on) return;
+            NoPiano = on;
+            if (on && WaitMode)
+            {
+                WaitMode = false;
+                PlayerPrefs.SetInt(WaitPrefsKey, 0);
+            }
+            if (on && clock != null && clock.MemoryFadeOn)
+            {
+                clock.MemoryFadeOn = false;
+                PlayerPrefs.SetInt(MemoryFadePrefsKey, 0);
+            }
+            PlayerPrefs.Save();
+            Debug.Log($"[Transport] no-piano mode {(on ? "on: follow along, no score, wait mode and memory fade off" : "off")}");
         }
 
         /// <summary>A new song is loaded: stopped at the top, out of any loop.</summary>
         private void StopAtTop()
         {
             if (clock == null) return;
+            CancelCountdown("a new song");
+            _underWay = false;
             if (clock.Loop.HasValue) clock.TempoMultiplier = _chosenTempo;
             clock.Pause();
             clock.Restart();
@@ -129,10 +289,12 @@ namespace PianoGlass.Transport
 
         public void RestartAndPlay()
         {
-            if (!CanAcceptInput || clock == null) return;
+            if (!CanAcceptInput || clock == null || Blocked("restart")) return;
+            CancelCountdown("restarted");
             if (clock.Loop.HasValue) clock.TempoMultiplier = _chosenTempo;
             clock.Restart();
             clock.Play();
+            _underWay = true;
         }
 
         /// <summary>Restart from the top at this tempo, saved like any tempo
@@ -172,9 +334,11 @@ namespace PianoGlass.Transport
         /// the loop (SongClock.Restart).</summary>
         public bool StartLoop(int fromBar, int toBar)
         {
-            if (!CanAcceptInput || clock == null || Song == null) return false;
+            if (!CanAcceptInput || clock == null || Song == null || Blocked("loop")) return false;
+            CancelCountdown("a loop started");
             clock.StartLoop(LoopRange.Between(Song, fromBar, toBar));
             clock.Play();
+            _underWay = true;
             return true;
         }
 
@@ -222,6 +386,11 @@ namespace PianoGlass.Transport
         public void ToggleWaitMode()
         {
             if (!CanAcceptInput) return;
+            if (NoPiano)
+            {
+                Debug.Log("[Transport] wait mode needs a piano keyboard");
+                return;
+            }
             if (clock != null && clock.IsPlaying)
             {
                 Debug.Log("[Transport] wait mode toggle ignored while playing");
@@ -237,6 +406,11 @@ namespace PianoGlass.Transport
         public void ToggleMemoryFade()
         {
             if (!CanAcceptInput || clock == null) return;
+            if (NoPiano)
+            {
+                Debug.Log("[Transport] memory fade needs a piano keyboard");
+                return;
+            }
             if (clock.IsPlaying)
             {
                 Debug.Log("[Transport] memory fade toggle ignored while playing");
