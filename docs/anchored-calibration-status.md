@@ -6,9 +6,11 @@ Keeping the virtual keyboard on the real piano across relaunches, recenters
 and reboots, by storing the keyboard relative to a Meta spatial anchor instead
 of in tracking space (which the runtime re-bases on every recenter).
 
-Development builds only (`CalibrationFlowController.useAnchoredCalibration`,
-honoured only when `Debug.isDebugBuild`). Release builds still use the legacy
-`keyboard_calibration.json` path, unchanged.
+Release builds use it too since Batch I (`batchI-release-calib`, round 11, merged
+2026-12-01), and a new install starts with a built-in controller tip and bias.
+Before that it was development builds only
+(`CalibrationFlowController.useAnchoredCalibration`, honoured only when
+`Debug.isDebugBuild`) and release builds used the legacy `keyboard_calibration.json`.
 
 Updated after every phase. Device results are what was observed on the Quest 2;
 anything not yet tried on the headset is marked **PENDING DEVICE TEST**.
