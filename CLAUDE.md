@@ -206,10 +206,10 @@ Bad commit example:
 Implement robust MIDI file ingestion pipeline with comprehensive error handling
 ```
 
-## Current state (2026-11-21)
+## Current state (2026-12-01)
 
 Proven on device (Quest 2, and retested on the Quest 3 on 2026-11-13 unless noted):
-MIDI input, the key overlay, calibration (anchored in dev builds), the highway (grid,
+MIDI input, the key overlay, calibration (anchored, release builds too since Batch I), the highway (grid,
 note names, outcome colours), scoring, latency compensation, results card, tempo,
 metronome, loops, auto-tempo, wait mode, memory fade, MIDI songs and the song picker.
 Batch G passed on the Quest 3 (round 8, 2026-11-21) and was merged into `main` the same
@@ -228,14 +228,27 @@ the first testers' comments and a release build frame rate reading.
 
 Round 10 (2026-11-21) passed and was merged: the controller bias no longer keeps
 sideways noise (about 4 mm of nudging), a brighter snap glow, and no stall when the
-results card opens (#4, closed). `batchH-readme` (#7 Write a README for judges) waits
-for Ryan to read it.
+results card opens (#4, closed).
 
-Next, in order: Batch I, ready for testers (anchored calibration in release builds,
-Midnight in Mondstadt out of the APK, the first GitHub release, a release build frame
-rate reading); then sessions with the first testers; then a full visual overhaul for
-the Quest 3 (the UI was made for the Quest 2's budget), with preview pictures Ryan
-approves before anything goes on the headset, and #10 Note color themes inside it.
+Batches I and J (rounds 11-17, release builds) were merged on 2026-12-01 (PRs #48-#59,
+details in `docs/history.md`): anchored calibration in release builds too, signed
+builds, the release log file and "set up again" banner (#38), the simpler status strip
+(#37), song then hand (#39), the "Your song" tag (#40), no A0 shortcuts (#41), the Meta
+button glow (#42) and playing without a keyboard (#44). Midnight in Mondstadt is not in
+the repo or the APK (`.git/info/exclude`; SceneSetup packs only the 3 starter songs).
+
+The usability study has IRB approval (2026-12-01). Its rules are in Ryan's study plan
+and go into `docs/study.md` when study mode is built. The paperwork (consent, packet,
+surveys, script, log sheet, flyer) is in `..\Docs\Study Packet\`, outside the repo on
+purpose because the forms carry names and contact details. Study data uses participant
+codes (P1-P5) only.
+
+Next, in order: (1) a visual overhaul for the Quest 3 in its own chat, with preview
+pictures Ryan approves before anything goes on the headset, #10 Note color themes and
+#43 Tutorial for new players inside it; (2) #47 Study mode for the usability study;
+(3) a dry run as "P9" on a release build, which is also the release build frame rate
+reading; (4) freeze: tag `study-1.0`, copy the APK to `Milestones/`, install nothing
+else until P5; (5) sessions P1-P5. The code is frozen only from P1 to P5.
 
 After a test round, pull `files/logs/` from the headset first (every build, release
 too since #38, saves its log there; a headset restart wipes most of logcat). Each song
@@ -244,7 +257,7 @@ Ryan's eyes-closed test (Twinkle at 50%, eyes closed, playing only by the click;
 median press minus beat in real ms from the attempt files), not from phone videos. This
 is a deliberate test, not scores from normal play, so it fits the rule below.
 
-Next: Batch H above, then the board's To do column, top to bottom. When Ryan says
+After that, the board's To do column, top to bottom. When Ryan says
 "do Batch X", follow "How a batch runs" in `docs/history.md`. Ask Ryan before
 creating any new issue.
 Rules that stay: the song clock is a `double` of seconds with a tempo multiplier, and note
