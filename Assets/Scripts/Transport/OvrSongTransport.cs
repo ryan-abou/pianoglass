@@ -5,7 +5,7 @@ namespace PianoGlass.Transport
     /// <summary>
     /// Controller bindings for song playback -- a spare, not the primary
     /// control. While actually playing piano the controllers are on the
-    /// floor, and the MIDI restart chord in SongTransport is what gets used;
+    /// floor, and the song panel's buttons are what get used;
     /// this is here for setup and for testing without touching the keyboard.
     ///
     ///   Right A     play / pause toggle -- except while anchored calibration
@@ -35,10 +35,13 @@ namespace PianoGlass.Transport
 
         private void Update()
         {
+            if (PianoGlass.Piano.ControllerInput.Ignored) return; // a pinch is not a button press
             if (OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.RTouch))
                 _transport.TogglePlayPause();
 
-            if (OVRInput.GetDown(OVRInput.Button.Two, OVRInput.Controller.LTouch))
+            // Left grip + Y is the development recording-mode toggle.
+            if (OVRInput.GetDown(OVRInput.Button.Two, OVRInput.Controller.LTouch) &&
+                !PianoGlass.DevTools.DevOverlays.ModifierHeld)
                 _transport.RestartAndPlay();
         }
     }

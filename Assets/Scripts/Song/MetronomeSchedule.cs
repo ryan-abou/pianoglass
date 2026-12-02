@@ -28,8 +28,9 @@ namespace PianoGlass.Song
     /// draws, and the bar lines are the accented clicks. The lead-in counts
     /// (song time from -leadIn to 0) -- the count-in, by request.
     ///
-    /// Each frame, every beat due within the next LookaheadSeconds of real
-    /// time that has not been scheduled yet is mapped from song time to the
+    /// Each frame, every beat due within the next LookaheadSeconds plus the
+    /// output latency of real time that has not been scheduled yet is
+    /// mapped from song time to the
     /// DSP clock: dspNow + (beat - songNow) / tempo - outputLatency. Taking
     /// the latency off means the sound leaves the speaker on the beat, not
     /// one buffer later. A beat whose start would already be in the past is
@@ -53,16 +54,25 @@ namespace PianoGlass.Song
         /// <summary>Forget what was scheduled: after a pause, restart or seek.</summary>
         public void Reset() => _lastScheduled = double.NegativeInfinity;
 
+        /// <summary>Beats up to this song time were clicked elsewhere (the
+        /// resume count-in): don't click them again.</summary>
+        public void MarkScheduledThrough(double songTime) => _lastScheduled = songTime;
+
         /// <summary>The clicks to schedule now, appended to <paramref name="into"/>
         /// (cleared first). <paramref name="earliest"/>/<paramref name="latest"/>
         /// bound the song in song seconds: -leadIn and the song's end.</summary>
-        public int Collect(float bpm, int beatsPerBar, double earliest, double latest,
+        public int Collect(TempoMap map, double earliest, double latest,
                            double songTime, double tempo, double dspNow, List<MetronomeClick> into)
         {
             into.Clear();
             if (tempo <= 0.0) return 0;
 
-            BeatGrid.CollectVisible(bpm, beatsPerBar, earliest, latest, songTime, LookaheadSeconds * tempo, _beats);
+            // Look ahead by the latency too: a click starts that much before
+            // its beat. With 310 ms of latency (Quest 3) and only the 300 ms
+            // lookahead, every beat came into view already too late to start
+            // and was skipped, so the metronome went silent (2026-11-14).
+            BeatGrid.CollectVisible(map, earliest, latest, songTime,
+                                    (LookaheadSeconds + Math.Max(0.0, OutputLatencySeconds)) * tempo, _beats);
             foreach (BeatLine b in _beats)
             {
                 if (b.Time <= _lastScheduled + 1e-9) continue;
@@ -74,6 +84,11 @@ namespace PianoGlass.Song
             }
             return into.Count;
         }
+
+        /// <summary>The same for one tempo and one time signature.</summary>
+        public int Collect(float bpm, int beatsPerBar, double earliest, double latest,
+                           double songTime, double tempo, double dspNow, List<MetronomeClick> into) =>
+            Collect(TempoMap.Constant(bpm, beatsPerBar), earliest, latest, songTime, tempo, dspNow, into);
 
         /// <summary>When, on the DSP clock, a clip must start for its sound to
         /// leave the speaker as the song reaches <paramref name="beatSongTime"/>.</summary>

@@ -13,6 +13,122 @@ namespace PianoGlass.Tests.EditMode
     /// </summary>
     public class ScoringTests
     {
+        private static SongData TwoHands() => new SongData("two hands", 120f, new[]
+        {
+            new SongNote(72, 0.0, 0.5, NoteHand.Right),
+            new SongNote(48, 0.0, 0.5, NoteHand.Left),
+            new SongNote(74, 1.0, 0.5, NoteHand.Right),
+            new SongNote(50, 2.0, 0.5, NoteHand.Left),
+        });
+
+        [Test]
+        public void TheOtherHandsNotesAreNeverScorable()
+        {
+            var s = new ScoringSession(TwoHands(), TimingWindows.Default, hand: PracticeHand.Right);
+            Assert.AreEqual(2, s.ScorableCount);
+            s.Advance(10.0, 1.0);
+            Assert.AreEqual(2, s.Miss, "only the right hand's two notes can be missed");
+            Assert.IsTrue(s.IsComplete);
+        }
+
+        [Test]
+        public void PressingTheOtherHandsNoteIsAWrongKey()
+        {
+            var s = new ScoringSession(TwoHands(), TimingWindows.Default, hand: PracticeHand.Right);
+            s.OnNoteOn(48, 0.0, 1.0);
+            Assert.AreEqual(0, s.NotesHit);
+            Assert.AreEqual(1, s.WrongPitchCount, "another note of yours was due at that moment");
+            Assert.AreEqual(72, s.LastWrongNote.expectedPitch);
+        }
+
+        [Test]
+        public void PressingTheOtherHandsNoteWithNothingDueIsExtra()
+        {
+            var s = new ScoringSession(TwoHands(), TimingWindows.Default, hand: PracticeHand.Right);
+            s.OnNoteOn(50, 2.0, 1.0);
+            Assert.AreEqual(1, s.ExtraCount);
+        }
+
+        [Test]
+        public void HandsGoByTheNoteNotThePitch()
+        {
+            var song = new SongData("same key", 120f, new[]
+            {
+                new SongNote(60, 0.0, 0.5, NoteHand.Left),
+                new SongNote(60, 1.0, 0.5, NoteHand.Right),
+            });
+            var s = new ScoringSession(song, TimingWindows.Default, hand: PracticeHand.Right);
+            Assert.AreEqual(1, s.ScorableCount);
+            Assert.AreEqual(1.0, s.FirstNoteTime, 1e-9);
+        }
+
+        [TestCase(PracticeHand.Left)]
+        [TestCase(PracticeHand.Right)]
+        public void ASharedNoteNeedsOnePressWhicheverHand(PracticeHand hand)
+        {
+            var song = new SongData("shared", 120f, new[] { new SongNote(60, 0.0, 0.5, NoteHand.Shared) });
+            var s = new ScoringSession(song, TimingWindows.Default, hand: hand);
+            Assert.AreEqual(1, s.ScorableCount);
+            s.OnNoteOn(60, 0.0, 1.0);
+            Assert.AreEqual(1, s.NotesHit);
+            Assert.IsTrue(s.IsComplete);
+        }
+
+        [Test]
+        public void AllNotesScoresEveryNote()
+        {
+            var s = new ScoringSession(TwoHands(), TimingWindows.Default, hand: PracticeHand.All);
+            Assert.AreEqual(4, s.ScorableCount);
+        }
+
+        [Test]
+        public void BothScoresEveryNoteOfEitherHand()
+        {
+            var s = new ScoringSession(TwoHands(), TimingWindows.Default, hand: PracticeHand.Both);
+            Assert.AreEqual(4, s.ScorableCount);
+            s.OnNoteOn(72, 0.0, 1.0);
+            s.OnNoteOn(48, 0.0, 1.0);
+            Assert.AreEqual(2, s.NotesHit, "a left-hand and a right-hand note together");
+            Assert.AreEqual(0, s.WrongPitchCount);
+        }
+
+        [Test]
+        public void EachNoteAndWrongNoteKeepsItsHand()
+        {
+            var s = new ScoringSession(TwoHands(), TimingWindows.Default, hand: PracticeHand.Both);
+            s.OnNoteOn(72, 0.0, 1.0);   // right, hit
+            s.OnNoteOn(49, 2.0, 1.0);   // C#3 instead of the left hand's D3
+            s.OnNoteOn(90, 5.0, 1.0);   // nothing due: extra
+            s.Advance(10.0, 1.0);       // the rest missed
+            AttemptRecord rec = s.ToRecord(AttemptRecord.Completed, "a", "b", 1.0, 0.0);
+            var hands = new Dictionary<int, string>();
+            foreach (JudgementResult r in rec.notes) hands[r.pitch] = r.hand;
+            Assert.AreEqual("right", hands[72]);
+            Assert.AreEqual("left", hands[48]);
+            Assert.AreEqual("right", hands[74]);
+            Assert.AreEqual("left", hands[50]);
+            Assert.AreEqual("left", rec.wrongNotes[0].hand, "the wrong pitch counts against the hand it was due for");
+            Assert.AreEqual("", rec.wrongNotes[1].hand, "an extra press has no hand");
+        }
+
+        [Test]
+        public void ASongWithoutHandsLeavesThemEmpty()
+        {
+            var s = new ScoringSession(SongData.TwinkleTwinkleLittleStar(), TimingWindows.Default);
+            s.Advance(100.0, 1.0);
+            foreach (JudgementResult r in s.Results) Assert.AreEqual("", r.hand);
+        }
+
+        [TestCase(PracticeHand.Left, "left")]
+        [TestCase(PracticeHand.Right, "right")]
+        [TestCase(PracticeHand.All, "both")]
+        [TestCase(PracticeHand.Both, "both")]
+        public void TheAttemptRecordsItsHand(PracticeHand hand, string expected)
+        {
+            var s = new ScoringSession(TwoHands(), TimingWindows.Default, hand: hand);
+            Assert.AreEqual(expected, s.ToRecord(AttemptRecord.Completed, "a", "b", 1.0, 0.0).hand);
+        }
+
         private const int C4 = 60, D4 = 62, E4 = 64, G4 = 67, A4 = 69;
         private static readonly TimingWindows W = TimingWindows.Default; // 40 / 80 / 150 ms
 

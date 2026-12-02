@@ -27,6 +27,10 @@ namespace PianoGlass.Scoring
         public Judgement judgement;
         /// <summary>The judgement's name, so the file reads without a lookup table.</summary>
         public string rating;
+        /// <summary>The note's hand, "left" or "right"; empty when the song
+        /// doesn't say or both hands share it (#6). Empty in files from before
+        /// 2026-11-21.</summary>
+        public string hand = "";
 
         public bool IsHit => judgement != Judgement.Miss;
 
@@ -61,11 +65,16 @@ namespace PianoGlass.Scoring
         public int pressedPitch;
         public double pressTime;
         public int bar;
-        /// <summary>The note that was due instead; -1 for an extra press.</summary>
+        /// <summary>The note that was due instead; -1 for an extra press with
+        /// nothing due. A wait mode press of the right key more than half a
+        /// second early is extra, and names the note it was early for.</summary>
         public int expectedPitch = -1;
         public int expectedNoteIndex = -1;
         /// <summary>Real ms from the due note, positive = late; 0 for an extra press.</summary>
         public double errorMs;
+        /// <summary>The due note's hand, "left" or "right"; empty for an extra
+        /// press, or when the song doesn't say (#6).</summary>
+        public string hand = "";
     }
 
     [Serializable]
@@ -133,7 +142,7 @@ namespace PianoGlass.Scoring
         /// <summary>First and last bar of a loop (F33), inclusive; -1 = no loop.</summary>
         public int loopFromBar = NoLoop;
         public int loopToBar = NoLoop;
-        /// <summary>"both" until one-hand practice exists.</summary>
+        /// <summary>"left", "right", or "both" for every note at once.</summary>
         public string hand = BothHands;
         /// <summary>Metronome (F27) clicking during the attempt.</summary>
         public bool metronome;
@@ -165,6 +174,17 @@ namespace PianoGlass.Scoring
         public List<BarStats> bars = new List<BarStats>();
 
         public bool IsLoop => loopFromBar != NoLoop && loopToBar != NoLoop;
+
+        /// <summary>A copy with everything but the note lists, which are most
+        /// of a file: comparing attempts (AttemptHistory) only needs the rest.</summary>
+        public AttemptRecord HeaderOnly()
+        {
+            var copy = (AttemptRecord)MemberwiseClone();
+            copy.notes = new List<JudgementResult>();
+            copy.wrongNotes = new List<WrongNote>();
+            copy.bars = new List<BarStats>();
+            return copy;
+        }
 
         /// <summary>Reads an attempt file of any schema so far. Fields a file
         /// lacks keep their v1-meaning defaults; empty strings (a hand-edited

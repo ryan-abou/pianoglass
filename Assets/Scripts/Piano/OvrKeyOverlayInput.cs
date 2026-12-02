@@ -53,8 +53,11 @@ namespace PianoGlass.Piano
         private void Update()
         {
             if (highlighter == null) return;
+            if (ControllerInput.Ignored) return; // a pinch is not a button press
 
-            if (OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.LTouch))
+            // Left grip + X is the development checklist's toggle.
+            if (OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.LTouch) &&
+                !PianoGlass.DevTools.DevOverlays.ModifierHeld)
             {
                 highlighter.CycleDisplayMode();
                 Log("mode cycled");
@@ -64,7 +67,8 @@ namespace PianoGlass.Piano
                 TogglePassthrough();
         }
 
-        private void TogglePassthrough()
+        /// <summary>Also the settings panel's Passthrough button (#5, development builds).</summary>
+        public void TogglePassthrough()
         {
             if (passthroughLayer == null)
             {

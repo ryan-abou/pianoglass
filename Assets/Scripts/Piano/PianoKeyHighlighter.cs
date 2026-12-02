@@ -4,6 +4,7 @@ using UnityEngine;
 using PianoGlass.Midi;
 using PianoGlass.Scoring;
 using PianoGlass.Song;
+using PianoGlass.Transport;
 
 namespace PianoGlass.Piano
 {
@@ -58,6 +59,8 @@ namespace PianoGlass.Piano
         [SerializeField] private SongClock clock;
         [Tooltip("Source of wrong-note events for the coral pulse. Optional.")]
         [SerializeField] private ScoreKeeper scoreKeeper;
+        [Tooltip("The song and hand: only that hand's due keys light.")]
+        [SerializeField] private CurrentSong current;
 
         [Header("Appearance")]
         [Tooltip("Assign a material made in the editor. Leave empty and one is " +
@@ -73,6 +76,9 @@ namespace PianoGlass.Piano
                  "have hit too, just one step later.")]
         [SerializeField] private Material translucentMaterial;
 
+        /// <summary>The see-through material, lent to the panels' snap guide.</summary>
+        public Material TranslucentMaterial => translucentMaterial;
+
         [Tooltip("Draw every key faintly so you can see whether the calibration " +
                  "still lines up with the real keyboard. Only affects " +
                  "FullOverlay/Translucent -- ActiveKeysOnly/EdgeMarkers never " +
@@ -81,7 +87,12 @@ namespace PianoGlass.Piano
 
         [SerializeField] private Color idleWhiteKey = new Color(0.55f, 0.60f, 0.50f, 1f);
         [SerializeField] private Color idleBlackKey = new Color(0.16f, 0.18f, 0.14f, 1f);
-        [SerializeField] private Color pressedKey = new Color(0.66f, 0.78f, 0.49f, 1f);
+        /// <summary>A press with no note of the song near it: plain white,
+        /// not a colour of its own (round 15: the green press colour clashed
+        /// with the hand colours, and would with any colour theme).</summary>
+        private static readonly Color PressedNoNote = new Color(0.86f, 0.88f, 0.92f, 1f);
+        /// <summary>How far from a note, in song seconds, a press still takes its colour.</summary>
+        private const double PressNoteSeconds = 0.6;
 
         [Tooltip("Height of the key slab, in metres. Thin enough to sit on the real key.")]
         [SerializeField] private float slabThickness = 0.004f;
@@ -98,23 +109,29 @@ namespace PianoGlass.Piano
                  "is restored from PlayerPrefs.")]
         [SerializeField] private DisplayMode displayMode = DisplayMode.ActiveKeysOnly;
 
-        [Tooltip("Alpha applied to every colour in Translucent mode. Default " +
-                 "0.25 -- faint enough to still show a hand through it.")]
-        [SerializeField] private float translucentAlpha = 0.25f;
+        [Tooltip("Alpha of every key in FullOverlay. Not opaque any more: a " +
+                 "hand has to show through it (Ryan, 2026-11-14). Set by SceneSetup.")]
+        [Range(0.1f, 1f)]
+        [SerializeField] private float fullOverlayAlpha = 0.55f;
+
+        [Tooltip("Alpha applied to every colour in Translucent mode -- faint " +
+                 "enough to still show a hand through it. Set by SceneSetup.")]
+        [SerializeField] private float translucentAlpha = 0.15f;
 
         [Tooltip("Alpha of a lit key (due, pressed or wrong) in ActiveKeysOnly. " +
                  "Less see-through than Translucent so the key still reads as lit, " +
                  "but enough to see a hand through it (Ryan, 2026-11-03).")]
         [Range(0.1f, 1f)]
-        [SerializeField] private float activeKeysAlpha = 0.55f;
+        [SerializeField] private float activeKeysAlpha = 0.35f;
 
         /// <summary>The alpha every key colour is drawn with in the current
         /// mode; 1 means the opaque material.</summary>
         private float ModeAlpha => displayMode switch
         {
+            DisplayMode.FullOverlay    => fullOverlayAlpha,
             DisplayMode.Translucent    => translucentAlpha,
             DisplayMode.ActiveKeysOnly => activeKeysAlpha,
-            _                          => 1f,
+            _                          => 1f, // EdgeMarkers: far edge, clear of the hands
         };
 
         [Tooltip("How far ahead of its due time a note's key appears in " +
@@ -135,7 +152,10 @@ namespace PianoGlass.Piano
         private const string DisplayModePrefKey = "PianoGlass.KeyOverlay.DisplayMode";
 
         private readonly Dictionary<int, Renderer> _renderers = new Dictionary<int, Renderer>();
-        private readonly HashSet<int> _dueSoon = new HashSet<int>();
+        /// <summary>Pitch to seconds until its soonest due note.</summary>
+        private readonly Dictionary<int, double> _dueSoon = new Dictionary<int, double>();
+        /// <summary>Pitch to the hand of that soonest note: the colour it fades in with.</summary>
+        private readonly Dictionary<int, NoteHand> _dueHand = new Dictionary<int, NoteHand>();
         /// <summary>Keys pulsing coral, and when the wrong press happened (realtime).</summary>
         private readonly Dictionary<int, float> _wrongAt = new Dictionary<int, float>();
         /// <summary>Wrong keys already released, and when (realtime): fading out.</summary>
@@ -144,7 +164,6 @@ namespace PianoGlass.Piano
         private MaterialPropertyBlock _block;
         private Material _opaqueMaterial;
         private PianoKeyLayout _layout;
-        private SongData _song;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -158,12 +177,7 @@ namespace PianoGlass.Piano
             if (calibration == null) calibration = FindAnyObjectByType<KeyboardCalibration>();
             if (clock == null) clock = FindAnyObjectByType<SongClock>();
             if (scoreKeeper == null) scoreKeeper = FindAnyObjectByType<ScoreKeeper>();
-
-            // Same hard-coded song NoteHighway uses. Each reads it
-            // independently rather than sharing a reference, the same way
-            // each independently finds its own KeyboardCalibration -- there
-            // is exactly one song right now, so there is nothing to drift.
-            _song = SongData.TwinkleTwinkleLittleStar();
+            if (current == null) current = FindAnyObjectByType<CurrentSong>();
 
             // Launch in whatever mode the player last chose. Restored here,
             // before Rebuild, so the keys are built in it from the start.
@@ -177,8 +191,14 @@ namespace PianoGlass.Piano
 
         /// <summary>Nothing is drawn at a placement the calibration does not
         /// vouch for -- not even a pressed key. Read live rather than cached,
-        /// so the initial state needs no special handling in OnEnable.</summary>
-        private bool PlacementValid => calibration != null && calibration.IsPlacementValid;
+        /// so the initial state needs no special handling in OnEnable. Nor
+        /// before a launch recenter: until then the keys are a piano width
+        /// off, like the highway (#17), and Ryan wants them hidden too (round 12).</summary>
+        private bool PlacementValid => calibration != null && calibration.IsPlacementValid &&
+                                       !LaunchResync.WaitingForRecenter;
+
+        /// <summary>WaitingForRecenter is a flag, not an event: watched here.</summary>
+        private bool _waitingWas;
 
         private void OnEnable()
         {
@@ -222,18 +242,83 @@ namespace PianoGlass.Piano
         /// </summary>
         private void Update()
         {
+            bool waiting = LaunchResync.WaitingForRecenter;
+            if (waiting != _waitingWas)
+            {
+                _waitingWas = waiting;
+                OnPlacementValidChanged(PlacementValid);
+                Debug.Log($"[Highlighter] keys {(waiting ? "hidden until the launch recenter" : "shown: recentered")}");
+            }
             if (_renderers.Count == 0 || !PlacementValid) return;
-            if (clock != null && (displayMode == DisplayMode.ActiveKeysOnly || displayMode == DisplayMode.EdgeMarkers))
+            // Not while the highway glides back before a resume count-in:
+            // the notes it passes on the way must not light anything (round 15).
+            if (clock != null && current != null && !clock.IsGliding &&
+                (displayMode == DisplayMode.ActiveKeysOnly || displayMode == DisplayMode.EdgeMarkers))
                 UpdateDueKeys();
             UpdateWrongPulses();
+            UpdatePlayAlong();
+        }
+
+        // ---- Keys lit in time (#44; all the time since round 13) ------------
+
+        private readonly Dictionary<int, Color> _playAlong = new Dictionary<int, Color>();
+        private readonly HashSet<int> _playAlongLit = new HashSet<int>();
+        private readonly List<int> _playAlongDone = new List<int>();
+
+        /// <summary>
+        /// A key lights in its note's hand colour for as long as the note
+        /// sounds, the cue to play it, and goes back to rest after. Made for
+        /// no-piano mode (#44), where nothing is pressed; Ryan liked it enough
+        /// to have it with a piano too (round 13). A key being held keeps its
+        /// press colour and a wrong key its coral pulse: those are feedback,
+        /// and come first. Off while memory fade hides the notes: a lit key
+        /// would give the note away.
+        /// </summary>
+        private void UpdatePlayAlong()
+        {
+            _playAlong.Clear();
+            if (clock != null && clock.IsPlaying && !clock.IsFading && current != null && current.Song != null)
+            {
+                double t = clock.DisplaySongTime;
+                NotePalette palette = NotePalette.Active;
+                LoopRange? loop = clock.Loop;
+                foreach (SongNote n in current.Song.Notes)
+                {
+                    if (n.StartTime > t || n.EndTime <= t || !n.BelongsTo(current.Hand)) continue;
+                    // In a practice loop, only its own bars: the empty bar
+                    // counting into it lit the bar before's notes (round 15).
+                    if (loop.HasValue && !loop.Value.Holds(n.StartTime)) continue;
+                    if (MidiInput.Instance != null && MidiInput.Instance.IsHeld(n.Pitch)) continue;
+                    if (_wrongAt.ContainsKey(n.Pitch)) continue;
+                    _playAlong[n.Pitch] = palette != null ? palette.SolidColor(current.Hand, n.Hand) : Color.white;
+                }
+            }
+
+            foreach (var kv in _playAlong)
+            {
+                SetColor(kv.Key, kv.Value, forceVisible: true);
+                _playAlongLit.Add(kv.Key);
+            }
+            if (_playAlongLit.Count == _playAlong.Count) return;
+            _playAlongDone.Clear();
+            foreach (int note in _playAlongLit)
+                if (!_playAlong.ContainsKey(note)) _playAlongDone.Add(note);
+            foreach (int note in _playAlongDone)
+            {
+                _playAlongLit.Remove(note);
+                // A held key keeps its press colour (ApplyRestState skips it);
+                // a wrong one is UpdateWrongPulses' to fade.
+                if (!_wrongAt.ContainsKey(note)) ApplyRestState(note, PianoKeyLayout.IsBlackKey(note));
+            }
         }
 
         private void UpdateDueKeys()
         {
             double from = clock.Loop?.NotesFrom ?? double.NegativeInfinity;
             double until = clock.Loop?.NotesUntil ?? double.PositiveInfinity;
-            ActiveNoteSelector.CollectDueSoonPitches(_song.Notes, clock.DisplaySongTime, activeKeyLookaheadSeconds,
-                                                     _dueSoon, from, until);
+            ActiveNoteSelector.CollectDueSoon(current.Song.Notes, clock.DisplaySongTime, activeKeyLookaheadSeconds,
+                                              _dueSoon, from, until, current.Hand, _dueHand);
+            NotePalette palette = NotePalette.Active;
 
             foreach (var kv in _renderers)
             {
@@ -246,21 +331,28 @@ namespace PianoGlass.Piano
                 // Memory fade: a lit key would give the note away, so the hint
                 // fades with the slab, and is gone when the slab is. A key the
                 // player is holding is their own press, and is not touched here.
+                // It also fades in as its note comes: full only when due.
                 float opacity = clock.NoteOpacity;
-                bool relevant = _dueSoon.Contains(note) && opacity > 0f;
+                float fade = _dueSoon.TryGetValue(note, out double untilDue)
+                    ? ActiveNoteSelector.FadeIn(untilDue, activeKeyLookaheadSeconds) : 0f;
+                bool relevant = fade > 0f && opacity > 0f;
                 renderer.enabled = relevant;
                 if (!relevant) continue;
 
-                Color idle = PianoKeyLayout.IsBlackKey(note) ? idleBlackKey : idleWhiteKey;
-                if (opacity >= 1f || translucentMaterial == null)
+                // In its hand's colour, the same one it lights in while the
+                // note sounds (UpdatePlayAlong): no green on the way in (round 14).
+                Color hue = palette != null && _dueHand.TryGetValue(note, out NoteHand noteHand)
+                    ? palette.SolidColor(current.Hand, noteHand)
+                    : PianoKeyLayout.IsBlackKey(note) ? idleBlackKey : idleWhiteKey;
+                if ((opacity >= 1f && fade >= 1f) || translucentMaterial == null)
                 {
                     renderer.sharedMaterial = MaterialForMode;
-                    SetColor(note, idle);
+                    SetColor(note, hue);
                 }
                 else
                 {
                     renderer.sharedMaterial = translucentMaterial;
-                    FadeOut(note, idle, ModeAlpha * opacity);
+                    FadeOut(note, hue, ModeAlpha * opacity * fade);
                 }
             }
         }
@@ -488,7 +580,28 @@ namespace PianoGlass.Piano
             // Velocity brightens the flash a little — free feedback on touch,
             // and a hint of the dynamics scoring you can add later.
             float t = Mathf.InverseLerp(20f, 110f, velocity);
-            SetColor(note, Color.Lerp(pressedKey * 0.7f, pressedKey, t), forceVisible: true);
+            Color pressed = PressColor(note);
+            SetColor(note, Color.Lerp(pressed * 0.7f, Color.Lerp(pressed, Color.white, 0.2f), t), forceVisible: true);
+        }
+
+        /// <summary>The colour a pressed key flashes: the hand colour of the
+        /// song's nearest note on that key, or plain white with none near.
+        /// No green (round 15).</summary>
+        private Color PressColor(int pitch)
+        {
+            NotePalette palette = NotePalette.Active;
+            if (palette == null || clock == null || current == null || current.Song == null) return PressedNoNote;
+            double now = clock.DisplaySongTime, best = PressNoteSeconds;
+            Color color = PressedNoNote;
+            foreach (SongNote n in current.Song.Notes)
+            {
+                if (n.Pitch != pitch || !n.BelongsTo(current.Hand)) continue;
+                double gap = now < n.StartTime ? n.StartTime - now : now > n.EndTime ? now - n.EndTime : 0.0;
+                if (gap > best) continue;
+                best = gap;
+                color = palette.SolidColor(current.Hand, n.Hand);
+            }
+            return color;
         }
 
         private void OnNoteOff(int note, double time)

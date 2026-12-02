@@ -2,8 +2,8 @@ using System.Collections.Generic;
 
 namespace PianoGlass.Scoring
 {
-    public enum SuggestionRule { WeakBars, PlayInTime, FasterTempo, NextRank, AwayFromPerfect, OtherHand, Mastered }
-    public enum SuggestionAction { None, LoopBars, TryTempo, SwitchHand, NextSong }
+    public enum SuggestionRule { WeakBars, PlayInTime, FasterTempo, NextRank, AwayFromPerfect, OtherHand, Mastered, WeakHand }
+    public enum SuggestionAction { None, LoopBars, TryTempo, SwitchHand, NextSong, PlayInTime }
 
     /// <summary>The one message of the suggestion row and its optional button.</summary>
     public sealed class Suggestion
@@ -38,10 +38,32 @@ namespace PianoGlass.Scoring
         /// until a song list exists: "mastered" then has no button.</param>
         /// <param name="mode">"wait" has no timing or tempo to improve, so a
         /// good run points at playing it in time instead.</param>
+        /// <param name="hands">A both-hands attempt's split (HandSplit), or
+        /// null. A clearly weaker hand comes first, before any bar: when one
+        /// hand trips all through the song, playing it alone helps more than
+        /// looping one bar with both (#6).</param>
         public static Suggestion Pick(double accuracy, int tempoPercent, string hand,
                                       IReadOnlyList<BarGroup> groups, bool otherHandPerfect, bool hasNextSong,
-                                      string mode = null)
+                                      string mode = null, HandResult[] hands = null)
         {
+            HandResult weakHand = HandSplit.Weaker(hands);
+            if (weakHand != null)
+            {
+                int all = hands[0].Mistakes + hands[1].Mistakes;
+                string name = AttemptHands.Label(weakHand.Hand);
+                return new Suggestion
+                {
+                    Rule = SuggestionRule.WeakHand,
+                    // Short: it shares the row with the button.
+                    Message = weakHand.Mistakes == all
+                        ? $"{name}: all {all} mistakes"
+                        : $"{name}: {weakHand.Mistakes} of {all} mistakes",
+                    Action = SuggestionAction.SwitchHand,
+                    ButtonText = $"{name} alone",
+                    TargetHand = weakHand.Hand,
+                };
+            }
+
             // a. A weak bar. The weakest group, the one the strip outlines.
             BarGroup weakest = null;
             if (groups != null)
@@ -73,7 +95,10 @@ namespace PianoGlass.Scoring
                 return new Suggestion
                 {
                     Rule = SuggestionRule.PlayInTime,
-                    Message = "Ready to play in time? Hold A0, press D1",
+                    // Was "Hold A0, press D1": the piano shortcuts are gone (#41).
+                    Message = "Ready to play in time?",
+                    Action = SuggestionAction.PlayInTime,
+                    ButtonText = "Play in time",
                 };
 
             // b. Ready to go faster.
@@ -132,6 +157,18 @@ namespace PianoGlass.Scoring
     public static class AttemptHands
     {
         public const string Left = "left", Right = "right";
+
+        /// <summary>What an attempt file calls the hand practiced.</summary>
+        public static string For(PianoGlass.Song.PracticeHand hand) =>
+            hand == PianoGlass.Song.PracticeHand.Left ? Left
+            : hand == PianoGlass.Song.PracticeHand.Right ? Right
+            : AttemptRecord.BothHands;
+
+        /// <summary>The other way round: back from a file's hand value.</summary>
+        public static PianoGlass.Song.PracticeHand ToPractice(string hand) =>
+            hand == Left ? PianoGlass.Song.PracticeHand.Left
+            : hand == Right ? PianoGlass.Song.PracticeHand.Right
+            : PianoGlass.Song.PracticeHand.All;
 
         /// <summary>"left" and "right" swap; null for "both" or anything else.</summary>
         public static string Other(string hand) => hand == Left ? Right : hand == Right ? Left : null;

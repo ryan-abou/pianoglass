@@ -24,10 +24,9 @@ namespace PianoGlass.Scoring
     /// The card and the status panel take turns, because they share the same
     /// space above the keys: the status panel hides while the card is up, and
     /// when calibration has instructions for the player the card steps aside
-    /// and comes back afterwards. Nudging leaves the card up.
-    ///
-    /// Not built yet, so these only raise an event and log: one-hand practice
-    /// (F25), a song list (F7).
+    /// and comes back afterwards. Nudging leaves the card up. The song picker
+    /// takes the same space, so the card and the status panel both give way
+    /// to it, and the card comes back if the picker closes with no new song.
     /// </summary>
     [RequireComponent(typeof(Canvas))]
     public class ResultsCard : MonoBehaviour
@@ -45,15 +44,16 @@ namespace PianoGlass.Scoring
         [SerializeField] private Material textMaterial;
         [Tooltip("LiquidGlass material for every surface the card builds.")]
         [SerializeField] private Material glassMaterial;
-        [Tooltip("Turn on when a song list exists: shows the Next song button.")]
-        [SerializeField] private bool hasSongList;
+        [Tooltip("Opened by the Songs button. Assigned by SceneSetup.")]
+        [SerializeField] private SongPicker picker;
 
         /// <summary>First and last bar. PracticeLoop starts it.</summary>
         public event Action<int, int> LoopRequested;
-        /// <summary>"left" or "right". TODO: restart with that hand (F25).</summary>
+        /// <summary>"left" or "right". CurrentSong switches and restarts.</summary>
         public event Action<string> SwitchHandRequested;
-        /// <summary>TODO: load the next song once a song list exists (F7).</summary>
-        public event Action NextSongRequested;
+
+        /// <summary>The "mastered" suggestion's button opens the picker.</summary>
+        private const bool HasSongs = true;
 
         // ---- Layout, mm from the card's centre ----------------------------
         private static readonly Vector2 Size = new Vector2(460f, 360f);
@@ -99,9 +99,14 @@ namespace PianoGlass.Scoring
         private Color _primary, _secondary;
 
         private TextMeshProUGUI _title, _sub, _rank, _accuracy, _accuracyLine, _suggestion;
-        private readonly TextMeshProUGUI[] _stats = new TextMeshProUGUI[3];
+        // Stat strip: three cells, or four with a hand each for a both-hands attempt (#6).
+        private readonly TextMeshProUGUI[] _stats = new TextMeshProUGUI[4];
+        private readonly TextMeshProUGUI[] _statLabels = new TextMeshProUGUI[4];
+        private readonly GameObject[] _dividers = new GameObject[3];
+        private static readonly string[] StripLabels = { "timing", "wrong notes", "best streak" };
+        private static readonly string[] HandStripLabels = { "timing", "wrong notes", "left hand", "right hand" };
         private GameObject _chip;
-        private GlassButton _suggestionButton, _retry, _nextSong, _moreInfo;
+        private GlassButton _suggestionButton, _retry, _songs, _moreInfo;
         private TextMeshProUGUI _suggestionButtonText, _moreInfoText;
         private RectTransform _pillRoot, _pillPercents;
         private CanvasGroup _pillPercentGroup;
@@ -128,7 +133,9 @@ namespace PianoGlass.Scoring
         /// when nothing is chosen.</summary>
         private readonly List<GameObject> _rings = new List<GameObject>();
         private bool _hasResult;
-        private bool _statusApplied;
+        private bool? _statusOn;
+        private bool _pickerWasUp;
+        private bool _recenterWas;
 
         public bool IsShowing => _canvas != null && _canvas.enabled;
         public ResultsSummary Last { get; private set; }
@@ -139,6 +146,7 @@ namespace PianoGlass.Scoring
             if (transport == null) transport = FindAnyObjectByType<SongTransport>();
             if (calibration == null) calibration = FindAnyObjectByType<KeyboardCalibration>();
             if (tip == null) tip = FindAnyObjectByType<ControllerTipCalibration>();
+            if (picker == null) picker = FindAnyObjectByType<SongPicker>();
             if (font == null || glassMaterial == null)
                 Debug.LogError("[Results] font or glass material missing -- run PianoGlass/Scene/Configure Results Card.");
             EnsureBuilt();
@@ -191,7 +199,7 @@ namespace PianoGlass.Scoring
             // A loop pass: the next one is already coming, and the card would
             // cover it. The status panel shows how it went.
             if (rec.IsLoop) return;
-            Show(ResultsSummary.From(rec, LoadPrevious(path), hasSongList));
+            Show(ResultsSummary.From(rec, scoreKeeper.Archive.AllExcept(path), HasSongs));
         }
 
         /// <summary>One more fact for this result's line under the title.</summary>
@@ -219,18 +227,19 @@ namespace PianoGlass.Scoring
             _accuracyLine.text = "accuracy" + ChangeSuffix(s);
 
             // Stat strip
+            bool hands = s.Hands != null;
+            ArrangeStrip(hands);
             _stats[0].text = s.TimingText;
             _stats[1].text = s.WrongNotes.ToString();
-            _stats[2].text = s.StreakText;
+            _stats[2].text = hands ? s.LeftHandText : s.StreakText;
+            _stats[3].text = hands ? s.RightHandText : "";
 
             FillPills(s.Groups);
 
             ApplySuggestion(s.Suggestion);
             ApplyRings();
 
-            // Next song stays hidden until a song list exists.
-            if (_nextSong != null)
-                _nextSong.SetFill(s.Suggestion.Rule == SuggestionRule.Mastered ? HighlightFill : ButtonFill);
+            _songs.SetFill(s.Suggestion.Rule == SuggestionRule.Mastered ? HighlightFill : ButtonFill);
 
             FillDetails(s);
             _details.SetInstant(false);
@@ -239,7 +248,9 @@ namespace PianoGlass.Scoring
             _hasResult = true;
             ApplyVisibility();
             Debug.Log($"[Results] {s.AccuracyText} {s.Rank} | {s.ChangeText ?? "first"} | {s.TimingText} | " +
-                      $"{s.WrongNotes} wrong | streak {s.BestStreak} | {s.Suggestion.Message}");
+                      $"{s.WrongNotes} wrong | streak {s.BestStreak} | " +
+                      (hands ? $"left {s.LeftHandText} ({s.Hands[0].Mistakes} mistakes), right {s.RightHandText} ({s.Hands[1].Mistakes}) | " : "") +
+                      s.Suggestion.Message);
         }
 
         private void ApplySuggestion(Suggestion suggestion)
@@ -278,8 +289,16 @@ namespace PianoGlass.Scoring
 
         private void Update()
         {
-            if (_hasResult) ApplyVisibility();
+            if (_hasResult || PickerUp != _pickerWasUp || LaunchResync.WaitingForRecenter != _recenterWas)
+                ApplyVisibility();
         }
+
+        /// <summary>Whether a status panel may show now: not while the card,
+        /// the song picker or the launch recenter prompt is up. The status
+        /// strip (#37) reads it.</summary>
+        public static bool StatusShown { get; private set; } = true;
+
+        private bool PickerUp => picker != null && picker.IsShowing;
 
         private bool CalibrationNeedsPlayer =>
             (calibration != null && calibration.NeedsPlayer) || (tip != null && tip.IsBusy);
@@ -288,21 +307,29 @@ namespace PianoGlass.Scoring
         /// when that changes, except that closing is always safe to repeat.</summary>
         private void ApplyVisibility()
         {
-            bool card = _hasResult && !CalibrationNeedsPlayer;
+            bool pickerUp = PickerUp;
+            _pickerWasUp = pickerUp;
+            // Neither shows before a launch recenter (#17): until then the
+            // keys, and every panel placed on them, are a piano width off.
+            bool waiting = LaunchResync.WaitingForRecenter;
+            _recenterWas = waiting;
+            bool card = _hasResult && !CalibrationNeedsPlayer && !pickerUp && !waiting;
+            bool status = !card && !pickerUp && !waiting;
+            StatusShown = status;
             if (!card)
             {
                 if (_details != null) _details.SetInstant(false);
                 ApplyMoreInfo(false);
             }
-            if (_canvas != null && _canvas.enabled == card && _statusApplied) return;
-            _statusApplied = true;
+            if (_canvas != null && _canvas.enabled == card && _statusOn == status) return;
+            _statusOn = status;
 
             if (_canvas != null) _canvas.enabled = card;
             SetGlass(card);
             if (statusCanvas != null)
             {
-                statusCanvas.enabled = !card;
-                foreach (GlassPanel g in statusCanvas.GetComponentsInChildren<GlassPanel>(true)) g.enabled = !card;
+                statusCanvas.enabled = status;
+                foreach (GlassPanel g in statusCanvas.GetComponentsInChildren<GlassPanel>(true)) g.enabled = status;
             }
         }
 
@@ -329,29 +356,6 @@ namespace PianoGlass.Scoring
             foreach (GlassPanel g in GetComponentsInChildren<GlassPanel>(true)) g.enabled = on;
         }
 
-        private static List<AttemptRecord> LoadPrevious(string currentPath)
-        {
-            var list = new List<AttemptRecord>();
-            try
-            {
-                string dir = ScoreKeeper.AttemptsDirectory;
-                if (!Directory.Exists(dir)) return list;
-                foreach (string file in Directory.GetFiles(dir, "*.json"))
-                {
-                    if (currentPath != null && string.Equals(Path.GetFullPath(file), Path.GetFullPath(currentPath),
-                                                             StringComparison.OrdinalIgnoreCase))
-                        continue;
-                    AttemptRecord r = AttemptRecord.Parse(File.ReadAllText(file));
-                    if (r != null) list.Add(r);
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[Results] could not read earlier attempts: {e.Message}");
-            }
-            return list;
-        }
-
         // ------------------------------------------------------------------
         // Button actions
         // ------------------------------------------------------------------
@@ -374,10 +378,9 @@ namespace PianoGlass.Scoring
             _moreInfo.SetFill(open ? SoftWhiteFill : ButtonFill);
         }
 
-        private void OnNextSong()
+        private void OnSongs()
         {
-            Debug.Log("[Results] next song requested");
-            NextSongRequested?.Invoke();
+            if (picker != null) picker.Open();
         }
 
         private void OnSuggestion()
@@ -393,12 +396,14 @@ namespace PianoGlass.Scoring
                     if (transport != null) transport.RestartAtTempo(_current.TargetTempoPercent);
                     break;
                 case SuggestionAction.SwitchHand:
-                    // TODO: restart with that hand when one-hand practice exists (F25).
                     Debug.Log($"[Results] switch to {_current.TargetHand} hand requested");
                     SwitchHandRequested?.Invoke(_current.TargetHand);
                     break;
                 case SuggestionAction.NextSong:
-                    OnNextSong();
+                    OnSongs();
+                    break;
+                case SuggestionAction.PlayInTime:
+                    if (transport != null) transport.PlayInTime();
                     break;
             }
         }
@@ -433,20 +438,18 @@ namespace PianoGlass.Scoring
             _accuracyLine = Text(root, "AccuracyLine", 14f, _secondary, TextAlignmentOptions.TopLeft,
                                  new Vector2(heroLeft, HeroY - 21f), 300f);
 
-            // Stat strip: three items, label over value, hairline dividers.
+            // Stat strip: label over value, hairline dividers. Three items, or
+            // four when a both-hands attempt shows each hand (ArrangeStrip).
             Glass(root, "Strip", GlassStyle.Row, new Vector2(0f, StripY), new Vector2(Inner, StripHeight), RowDepth, null);
-            string[] labels = { "timing", "wrong notes", "best streak" };
-            float third = Inner / 3f;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
-                float x = Left + third * i;
-                Text(root, $"Label_{i}", 13f, _secondary, TextAlignmentOptions.Top, new Vector2(x, StripY + 20f), third)
-                    .text = labels[i];
-                _stats[i] = Text(root, $"Stat_{i}", 19f, _primary, TextAlignmentOptions.Top, new Vector2(x, StripY + 4f), third, true);
+                _statLabels[i] = Text(root, $"Label_{i}", 13f, _secondary, TextAlignmentOptions.Top, new Vector2(Left, StripY + 20f), 100f);
+                _stats[i] = Text(root, $"Stat_{i}", 19f, _primary, TextAlignmentOptions.Top, new Vector2(Left, StripY + 4f), 100f, true);
                 if (i > 0)
-                    Glass(root, $"Divider_{i}", GlassStyle.Pill, new Vector2(x, StripY), new Vector2(0.8f, 30f),
-                          PillDepth, new Color(1f, 1f, 1f, 0.22f));
+                    _dividers[i - 1] = Glass(root, $"Divider_{i}", GlassStyle.Pill, new Vector2(Left, StripY), new Vector2(0.8f, 30f),
+                                             PillDepth, new Color(1f, 1f, 1f, 0.22f)).gameObject;
             }
+            ArrangeStrip(false);
 
             // The pills are made per result; the % labels share one group so
             // they fade in together when the details panel opens.
@@ -465,6 +468,41 @@ namespace PianoGlass.Scoring
             _suggestionButton = Button(root, "SuggestionButton", new Vector2(Right - 4f - 73f, SuggestionY),
                                        new Vector2(146f, SuggestionHeight - 8f), PillDepth, 14f, true,
                                        out _suggestionButtonText, OnSuggestion);
+        }
+
+        /// <summary>Three equal cells, or four with <paramref name="hands"/>:
+        /// the hands take the best streak's place.</summary>
+        private void ArrangeStrip(bool hands)
+        {
+            string[] labels = hands ? HandStripLabels : StripLabels;
+            int count = labels.Length;
+            float cell = Inner / count;
+            for (int i = 0; i < 4; i++)
+            {
+                bool on = i < count;
+                _statLabels[i].gameObject.SetActive(on);
+                _stats[i].gameObject.SetActive(on);
+                if (i > 0) _dividers[i - 1].SetActive(on);
+                if (!on) continue;
+                float x = Left + cell * i;
+                _statLabels[i].text = labels[i];
+                Place(_statLabels[i], x, cell);
+                Place(_stats[i], x, cell);
+                // "37 ms late" fits a quarter of the strip one size down.
+                _stats[i].fontSize = hands ? 17f : 19f;
+                if (i > 0)
+                {
+                    var rt = (RectTransform)_dividers[i - 1].transform;
+                    rt.anchoredPosition = new Vector2(x, StripY);
+                }
+            }
+        }
+
+        private static void Place(TextMeshProUGUI text, float x, float width)
+        {
+            var rt = (RectTransform)text.transform;
+            rt.anchoredPosition = new Vector2(x, rt.anchoredPosition.y);
+            rt.sizeDelta = new Vector2(width, rt.sizeDelta.y);
         }
 
         private void FillPills(IReadOnlyList<BarGroup> groups)
@@ -532,7 +570,7 @@ namespace PianoGlass.Scoring
         private void BuildButtons()
         {
             float y = -Size.y * 0.5f - ButtonGap - ButtonHeight * 0.5f;
-            int count = hasSongList ? 3 : 2;
+            const int count = 3;
             float pitch = ButtonWidth + ButtonGap;
             float x = -pitch * (count - 1) * 0.5f;
             var size = new Vector2(ButtonWidth, ButtonHeight);
@@ -540,12 +578,9 @@ namespace PianoGlass.Scoring
             _retry = Button(transform, "Retry", new Vector2(x, y), size, 0f, 20f, true, out TextMeshProUGUI retry, OnRetry);
             retry.text = "Retry";
             x += pitch;
-            if (hasSongList)
-            {
-                _nextSong = Button(transform, "NextSong", new Vector2(x, y), size, 0f, 20f, true, out TextMeshProUGUI next, OnNextSong);
-                next.text = "Next song";
-                x += pitch;
-            }
+            _songs = Button(transform, "Songs", new Vector2(x, y), size, 0f, 20f, true, out TextMeshProUGUI songs, OnSongs);
+            songs.text = "Songs";
+            x += pitch;
             _moreInfo = Button(transform, "MoreInfo", new Vector2(x, y), size, 0f, 20f, true, out _moreInfoText, OnMoreInfo);
         }
 
@@ -633,7 +668,7 @@ namespace PianoGlass.Scoring
             string[] names = { "Perfect", "Great", "Good", "Miss" };
             Color[] colours =
             {
-                tokens != null ? tokens.Hit : new Color(0.24f, 0.86f, 0.59f),
+                PianoGlass.Song.OutcomeTint.Hit,
                 new Color(1f, 1f, 1f, 0.9f), new Color(0.72f, 0.74f, 0.78f, 0.9f), EarlyOrange,
             };
             _noteBarLeft = left + 56f;
@@ -882,15 +917,18 @@ namespace PianoGlass.Scoring
         // data. PianoGlass/Preview/Results Card renders the same samples to
         // PNGs without entering play mode.
         [ContextMenu("Sample: 8 bars")]
-        private void Sample8() => Show(ResultsSamples.Summary(ResultsSamples.EightBars, hasSongList));
+        private void Sample8() => Show(ResultsSamples.Summary(ResultsSamples.EightBars, HasSongs));
         [ContextMenu("Sample: 32 bars")]
-        private void Sample32() => Show(ResultsSamples.Summary(ResultsSamples.ThirtyTwoBars, hasSongList));
+        private void Sample32() => Show(ResultsSamples.Summary(ResultsSamples.ThirtyTwoBars, HasSongs));
         [ContextMenu("Sample: 97 bars")]
-        private void Sample97() => Show(ResultsSamples.Summary(ResultsSamples.NinetySevenBars, hasSongList));
+        private void Sample97() => Show(ResultsSamples.Summary(ResultsSamples.NinetySevenBars, HasSongs));
         [ContextMenu("Sample: perfect, other hand next (rule d)")]
-        private void SampleD() => Show(ResultsSamples.Summary(ResultsSamples.PerfectOtherHand, hasSongList));
+        private void SampleD() => Show(ResultsSamples.Summary(ResultsSamples.PerfectOtherHand, HasSongs));
         [ContextMenu("Sample: perfect, mastered (rule e)")]
-        private void SampleE() => Show(ResultsSamples.Summary(ResultsSamples.PerfectMastered, hasSongList));
+        private void SampleE() => Show(ResultsSamples.Summary(ResultsSamples.PerfectMastered, HasSongs));
+
+        /// <summary>For the song check: the same button a player presses.</summary>
+        public void PressSongsForCheck() => _songs.Press();
 #endif
     }
 }

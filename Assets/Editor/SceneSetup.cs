@@ -141,10 +141,11 @@ namespace PianoGlass.EditorTools
             // passthrough must clear to a colour, and that colour's alpha
             // must be 0 so the compositor's passthrough layer shows through
             // instead of whatever this colour would otherwise be.
+            // The colour itself has to be black too: the Quest adds a
+            // see-through pixel's colour on top of passthrough, so Unity's
+            // default dark blue with alpha 0 tinted the whole room blue.
             cam.clearFlags = CameraClearFlags.SolidColor;
-            Color background = cam.backgroundColor;
-            background.a = 0f;
-            cam.backgroundColor = background;
+            cam.backgroundColor = Color.clear;
 
             // A Skybox clear mode draws this material even if nothing else
             // references it, so it has to go too, not just the clear flags.
@@ -181,6 +182,8 @@ namespace PianoGlass.EditorTools
         /// toggles passthrough) pointed at both that highlighter and
         /// whatever OVRPassthroughLayer Configure Passthrough added.
         /// </summary>
+        private const float FullOverlayAlpha = 0.55f, TranslucentAlpha = 0.15f, ActiveKeysAlpha = 0.35f;
+
         [MenuItem("PianoGlass/Scene/Configure Key Overlay")]
         public static void ConfigureKeyOverlay()
         {
@@ -202,6 +205,12 @@ namespace PianoGlass.EditorTools
             SerializedProperty materialProp = highlighterSo.FindProperty("translucentMaterial");
             if (materialProp.objectReferenceValue == null)
                 materialProp.objectReferenceValue = GetOrCreateTranslucentMaterial();
+
+            // See-through enough for a hand under a key to show (Ryan, 2026-11-14:
+            // hands were hard to see; was opaque / 0.25 / 0.55).
+            highlighterSo.FindProperty("fullOverlayAlpha").floatValue = FullOverlayAlpha;
+            highlighterSo.FindProperty("translucentAlpha").floatValue = TranslucentAlpha;
+            highlighterSo.FindProperty("activeKeysAlpha").floatValue = ActiveKeysAlpha;
 
             highlighterSo.ApplyModifiedProperties();
 
@@ -579,6 +588,8 @@ namespace PianoGlass.EditorTools
         /// points at the dynamic LiberationSans atlas, whose TTF does, so the
         /// real sharp sign draws; NoteHighway checks and falls back to '#'.
         /// </summary>
+        private const float NoteLabelFontSize = 0.18f, NoteLabelHeight = 0.018f, NoteLabelPadding = 0.002f;
+
         [MenuItem("PianoGlass/Scene/Configure Note Names")]
         public static void ConfigureNoteNames()
         {
@@ -602,6 +613,11 @@ namespace PianoGlass.EditorTools
             so.FindProperty("showNoteNames").boolValue = true;
             so.FindProperty("labelFont").objectReferenceValue = font;
             so.FindProperty("labelMaterial").objectReferenceValue = font.material;
+            // Bigger (Ryan, 2026-11-15: so small they were easy to forget; was
+            // 0.11 / 11 mm / 3 mm). Still auto-sized down to fit inside the key.
+            so.FindProperty("labelFontSize").floatValue = NoteLabelFontSize;
+            so.FindProperty("labelHeight").floatValue = NoteLabelHeight;
+            so.FindProperty("labelPadding").floatValue = NoteLabelPadding;
             so.ApplyModifiedProperties();
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -852,12 +868,35 @@ namespace PianoGlass.EditorTools
         }
 
         /// <summary>Headset audio output latency, ms: scheduled clip start to
-        /// sound out of the speaker. Measured 2026-11-03 from a 60 fps phone
-        /// video of the Batch B build: accented clicks landed 141 ms (median
-        /// 140, sd 11, 8 bars) after their bar line reached the key line. A
-        /// clap video put the phone's own audio/video offset within one
-        /// 30 fps frame, so it is not corrected for.</summary>
-        private const float MetronomeOutputLatencyMs = 140f;
+        /// sound out of the speaker. Quest 3 (#16), measured on 60 fps phone
+        /// videos of Twinkle at 120 bpm the way the Quest 2's was: for every
+        /// beat, the moment its line reaches the key line, from one pixel
+        /// column of every frame laid side by side (a falling line is then a
+        /// straight stripe; Tools/metronome-video/). Click minus line:
+        ///   2026-11-14, 200 ms set: +38 ms late (15 beats, sd 6)  -> 238
+        ///   2026-11-14, 310 ms set: -62 ms early (4 clean beats)  -> 248
+        ///   2026-11-13, 140 ms set: +150 ms late (30 beats)       -> 290
+        /// The two from the same day agree, so 240.
+        ///   2026-11-15, 240 ms set: -55 ms early (14 beats, sd 30; the 4
+        ///   steadiest -44), held by hand; a clap on the same video put the
+        ///   phone's sound within a frame of its picture        -> 190
+        ///   2026-11-20, 190 ms set, after Horizon OS v210 (its log shows a
+        ///   new spatial audio step for apps): +164 ms on the video
+        ///   (two far angles, 14 beats, sd 6 and 14; close up agreed within
+        ///   about 20 ms), but this phone's sound was 75 ms behind its
+        ///   picture (two claps), so +89 ms late (beatfit.py)   -> 280
+        ///   That was wrong the other way. 2026-11-21, 280 ms set: Ryan played
+        ///   Twinkle at 50% five times with his eyes closed, going only by the
+        ///   click; his presses came 197 ms before the beat (134 presses,
+        ///   run medians -183 to -217, sd 39), so the click was that early.
+        ///   That includes the little a player naturally leads a click by,
+        ///   so the real figure may be 20-50 ms higher                -> 85
+        ///   Trust this test over a phone video from now on (Ryan's call).
+        /// The first readings, by eye
+        /// from contact sheets of 3 beats, gave 310 and then 200: too coarse.
+        /// The log reads "DSP buffer 512 x 4 @ 24000 Hz". Quest 2, 2026-11-03:
+        /// 141 ms (median 140, sd 11, 8 bars), then 17 ms early on a retest.</summary>
+        private const float MetronomeOutputLatencyMs = 85f;
 
         /// <summary>
         /// The metronome (Batch B3, F27): a Metronome on its own object, its
@@ -967,6 +1006,233 @@ namespace PianoGlass.EditorTools
             Debug.Log("[SceneSetup] Memory fade configured.");
         }
 
+        private const string SongsFolder = "Assets/Songs";
+        private const string NotePalettePath = "Assets/UI/NotePalette.asset";
+        private const string OutlineShaderPath = "Assets/Shaders/NoteOutline.shader";
+        private const string OutlineMaterialPath = "Assets/NoteOutline.mat";
+
+        // The picker is centred on the keyboard, about 25 cm above the top of
+        // the highway: the wall is 0.5 m long and leans back 60 degrees, so its
+        // top is 0.25 m up and 0.433 m back. A placeholder spot until the menus
+        // are redesigned for hand tracking.
+        private const float PickerHeightAboveKeys = 0.50f;
+        private const float PickerDepthOffset = 0.433f;
+        private const float PickerTiltDegrees = 15f;
+
+        /// <summary>
+        /// MIDI songs: the current song with the three built-in songs and the
+        /// colour palette, the outline material, and the Liquid Glass picker.
+        /// Everything that reads the song is pointed at it here. Idempotent.
+        /// </summary>
+        [MenuItem("PianoGlass/Scene/Configure Songs")]
+        public static void ConfigureSongs()
+        {
+            Scene scene = OpenScene();
+
+            var calibration = Object.FindAnyObjectByType<KeyboardCalibration>();
+            var transport = Object.FindAnyObjectByType<SongTransport>();
+            var keeper = Object.FindAnyObjectByType<ScoreKeeper>();
+            var highway = Object.FindAnyObjectByType<NoteHighway>();
+            var card = Object.FindAnyObjectByType<ResultsCard>(FindObjectsInactive.Include);
+            TMPro.TMP_FontAsset font = GlassFont.GetOrCreate();
+            Material glass = GetOrCreateGlassMaterial();
+            PianoGlass.UI.GlassTokens tokens = GetOrCreateGlassTokens();
+            if (calibration == null || transport == null || keeper == null || highway == null || card == null ||
+                font == null || glass == null || tokens == null)
+            {
+                Debug.LogError("[SceneSetup] Songs need the calibration, transport, scoring, highway and results card -- " +
+                               "run the earlier Configure steps first.");
+                return;
+            }
+
+            NotePalette palette = GetOrCreateNotePalette();
+            CurrentSong current = GetOrAdd<CurrentSong>("CurrentSong");
+
+            var songs = new SerializedObject(current);
+            SerializedProperty list = songs.FindProperty("builtInSongs");
+            string[] files = { "TwinkleTwinkle.mid", "OdeToJoy.mid", "MinuetInG.mid" };
+            list.arraySize = files.Length;
+            for (int i = 0; i < files.Length; i++)
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<MidiSongAsset>($"{SongsFolder}/{files[i]}");
+                if (asset == null) Debug.LogError($"[SceneSetup] {SongsFolder}/{files[i]} did not import as a song.");
+                list.GetArrayElementAtIndex(i).objectReferenceValue = asset;
+            }
+            songs.FindProperty("palette").objectReferenceValue = palette;
+            songs.FindProperty("resultsCard").objectReferenceValue = card;
+            songs.FindProperty("transport").objectReferenceValue = transport;
+            songs.ApplyModifiedProperties();
+
+            void Point(Component c)
+            {
+                if (c == null) return;
+                var so = new SerializedObject(c);
+                so.FindProperty("current").objectReferenceValue = current;
+                so.ApplyModifiedProperties();
+            }
+            Point(transport);
+            Point(keeper);
+            Point(highway);
+            Point(Object.FindAnyObjectByType<Metronome>());
+            Point(Object.FindAnyObjectByType<PracticeLoop>());
+            Point(Object.FindAnyObjectByType<PianoKeyHighlighter>());
+
+            var highwaySo = new SerializedObject(highway);
+            highwaySo.FindProperty("outlineMaterial").objectReferenceValue = GetOrCreateOutlineMaterial();
+            highwaySo.ApplyModifiedProperties();
+
+            PianoGlass.UI.SongPicker picker = ConfigurePicker(calibration, current, transport, tokens, font, glass);
+
+            var cardSo = new SerializedObject(card);
+            cardSo.FindProperty("picker").objectReferenceValue = picker;
+            cardSo.ApplyModifiedProperties();
+
+            GetOrAdd<PianoGlass.UI.EditorUiPointer>("EditorUiPointer");
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[SceneSetup] Songs configured: {files.Length} built-in, picker {PickerHeightAboveKeys} m above the keys.");
+        }
+
+        private static PianoGlass.UI.SongPicker ConfigurePicker(
+            KeyboardCalibration calibration, CurrentSong current, SongTransport transport,
+            PianoGlass.UI.GlassTokens tokens, TMPro.TMP_FontAsset font, Material glass)
+        {
+            var picker = Object.FindAnyObjectByType<PianoGlass.UI.SongPicker>(FindObjectsInactive.Include);
+            GameObject go;
+            if (picker != null) go = picker.gameObject;
+            else
+            {
+                go = new GameObject("SongPicker", typeof(RectTransform));
+                go.AddComponent<Canvas>();
+            }
+
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = Camera.main;
+            go.transform.localScale = Vector3.one * 0.001f;
+
+            PianoGlass.UI.GlassPanel panel = AddGlass(go, glass, tokens);
+            var panelSo = new SerializedObject(panel);
+            panelSo.FindProperty("paddingMetres").vector2Value = Vector2.zero;
+            panelSo.ApplyModifiedProperties();
+
+            if (picker == null) picker = go.AddComponent<PianoGlass.UI.SongPicker>();
+            var so = new SerializedObject(picker);
+            so.FindProperty("current").objectReferenceValue = current;
+            so.FindProperty("transport").objectReferenceValue = transport;
+            so.FindProperty("calibration").objectReferenceValue = calibration;
+            so.FindProperty("tip").objectReferenceValue = Object.FindAnyObjectByType<ControllerTipCalibration>();
+            so.FindProperty("tokens").objectReferenceValue = tokens;
+            so.FindProperty("font").objectReferenceValue = font;
+            so.FindProperty("textMaterial").objectReferenceValue = GlassTextMaterial.GetOrCreate(font);
+            so.FindProperty("glassMaterial").objectReferenceValue = glass;
+            so.ApplyModifiedProperties();
+
+            CanvasCalibrationFollower follower = go.GetComponent<CanvasCalibrationFollower>();
+            if (follower == null) follower = go.AddComponent<CanvasCalibrationFollower>();
+            var followerSo = new SerializedObject(follower);
+            followerSo.FindProperty("calibration").objectReferenceValue = calibration;
+            followerSo.FindProperty("depthOffset").floatValue = PickerDepthOffset;
+            followerSo.FindProperty("heightAboveKeys").floatValue = PickerHeightAboveKeys;
+            followerSo.FindProperty("tiltDegrees").floatValue = PickerTiltDegrees;
+            followerSo.ApplyModifiedProperties();
+            return picker;
+        }
+
+        private static NotePalette GetOrCreateNotePalette()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<NotePalette>(NotePalettePath);
+            if (existing != null) return existing;
+
+            if (!AssetDatabase.IsValidFolder(UiFolder)) AssetDatabase.CreateFolder("Assets", "UI");
+            var palette = ScriptableObject.CreateInstance<NotePalette>();
+            AssetDatabase.CreateAsset(palette, NotePalettePath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[SceneSetup] created {NotePalettePath}");
+            return palette;
+        }
+
+        private static Material GetOrCreateOutlineMaterial()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(OutlineMaterialPath);
+            if (existing != null) return existing;
+
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(OutlineShaderPath);
+            if (shader == null)
+            {
+                Debug.LogError($"[SceneSetup] {OutlineShaderPath} not found -- no outline material.");
+                return null;
+            }
+            var mat = new Material(shader) { name = "NoteOutline" };
+            AssetDatabase.CreateAsset(mat, OutlineMaterialPath);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[SceneSetup] created {OutlineMaterialPath}");
+            return mat;
+        }
+
+        private const string ControllerPrefabPath = "Packages/com.meta.xr.sdk.core/Prefabs/OVRControllerPrefab.prefab";
+        private const string TouchPlusRightPath = "Packages/com.meta.xr.sdk.core/Meshes/MetaQuestTouchPlus/MetaQuestTouchPlus_Right.fbx";
+        private const string TouchPlusCapPath = "Assets/Meshes/MetaButtonCap_TouchPlusRight.asset";
+        /// <summary>From MetaButtonPreview.RenderDiagram.</summary>
+        private const string MetaButtonDiagramPath = "Assets/UI/MetaButtonDiagram.png";
+
+        /// <summary>
+        /// The Meta button highlight (#42): cuts the Meta button's part out of
+        /// the Quest 3 right controller model (a build can't read Meta's
+        /// mesh), saves it as an asset, and points a MetaButtonHintAssets in
+        /// the scene at it, at OVRControllerPrefab and at the see-through
+        /// material.
+        /// </summary>
+        [MenuItem("PianoGlass/Scene/Configure Meta Button Hint")]
+        public static void ConfigureMetaButtonHint()
+        {
+            Scene scene = OpenScene();
+
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ControllerPrefabPath);
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(TouchPlusRightPath);
+            var translucent = AssetDatabase.LoadAssetAtPath<Material>(TranslucentMaterialPath);
+            if (prefab == null || model == null || translucent == null)
+            {
+                Debug.LogError($"[SceneSetup] Meta button hint needs {ControllerPrefabPath}, {TouchPlusRightPath} and {TranslucentMaterialPath}.");
+                return;
+            }
+
+            Mesh cap = null;
+            foreach (SkinnedMeshRenderer smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (smr.sharedMesh == null || smr.bones == null) continue;
+                int bone = System.Array.FindIndex(smr.bones, b => b != null && b.name == ControllerButtonGlow.MetaButtonBones[0]);
+                if (bone < 0) continue;
+                cap = ControllerButtonGlow.BuildCap(smr.sharedMesh, bone, "MetaButtonCap_TouchPlusRight");
+                break;
+            }
+            if (cap == null || cap.GetIndexCount(0) == 0)
+            {
+                Debug.LogError("[SceneSetup] no Meta button triangles found on the Touch Plus right model.");
+                return;
+            }
+            if (!AssetDatabase.IsValidFolder("Assets/Meshes")) AssetDatabase.CreateFolder("Assets", "Meshes");
+            AssetDatabase.DeleteAsset(TouchPlusCapPath);
+            AssetDatabase.CreateAsset(cap, TouchPlusCapPath);
+            AssetDatabase.SaveAssets();
+
+            var assets = GetOrAdd<MetaButtonHintAssets>("MetaButtonHint");
+            var so = new SerializedObject(assets);
+            so.FindProperty("controllerPrefab").objectReferenceValue = prefab;
+            so.FindProperty("translucent").objectReferenceValue = translucent;
+            so.FindProperty("touchPlusRightCap").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Mesh>(TouchPlusCapPath);
+            var diagram = AssetDatabase.LoadAssetAtPath<Texture2D>(MetaButtonDiagramPath);
+            if (diagram == null) Debug.LogWarning($"[SceneSetup] no {MetaButtonDiagramPath}: run MetaButtonPreview.RenderDiagram. The banner has no picture.");
+            so.FindProperty("diagram").objectReferenceValue = diagram;
+            so.ApplyModifiedProperties();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[SceneSetup] Meta button hint: {cap.GetIndexCount(0) / 3} button triangles saved to {TouchPlusCapPath}, " +
+                      "OVRControllerPrefab and the see-through material wired.");
+        }
+
         [MenuItem("PianoGlass/Scene/Remove Test Cube")]
         public static void RemoveTestCube()
         {
@@ -1061,8 +1327,6 @@ namespace PianoGlass.EditorTools
             so.FindProperty("calibration").objectReferenceValue = calibration;
             so.FindProperty("clock").objectReferenceValue = clock;
             so.ApplyModifiedProperties();
-            // chordNoteA / chordNoteB are left alone -- their defaults (21,
-            // 22) are correct and a hand-tuned override shouldn't be clobbered.
         }
 
         private static void SetPlayOnStart(SongClock clock, bool value)
@@ -1118,7 +1382,7 @@ namespace PianoGlass.EditorTools
                 return null;
             }
 
-            var mat = new Material(shader) { color = new Color(0.40f, 0.68f, 0.95f, 1f) };
+            var mat = new Material(shader) { color = NotePalette.DefaultRightHand };
             AssetDatabase.CreateAsset(mat, NoteMaterialPath);
             AssetDatabase.SaveAssets();
             Debug.Log($"[SceneSetup] created {NoteMaterialPath}");

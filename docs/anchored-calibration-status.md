@@ -1,5 +1,7 @@
 # Anchored calibration — status
 
+Nov 13, 2026: measured on Quest 2, retest on Quest 3.
+
 Keeping the virtual keyboard on the real piano across relaunches, recenters
 and reboots, by storing the keyboard relative to a Meta spatial anchor instead
 of in tracking space (which the runtime re-bases on every recenter).
@@ -12,6 +14,42 @@ Updated after every phase. Device results are what was observed on the Quest 2;
 anything not yet tried on the headset is marked **PENDING DEVICE TEST**.
 
 ---
+
+## Round 9 on the Quest 3 (Batch H, 2026-11-21)
+
+- Time away (#3): **passed**. Headset off for 69 minutes; the keys came back in
+  place and were confirmed with no nudge and no Middle C fix. #3 is closed;
+  `return-settle`, `press-probe` and `calib-bias-total` stay unmerged.
+- Controller calibration: **failed** on the calibration bias, not the tip. Four
+  captures in a row agreed within about 5 mm, but the bias added on top still had
+  round 4's +10.2 mm sideways, and Ryan nudged about 9 mm back. Every controller bias
+  so far: toward the player 11.8 to 14.4 mm, sideways -4.7 to +10.2 mm. Now the
+  sideways part is never learned and the rest is averaged over the last 4
+  calibrations (`AnchoredCalibrationSession.ControllerBiasMm`). Round 10 passed:
+  about 4 mm of nudging, then about 6 mm on a second calibration.
+- Hand calibration: levelled as planned (10.7 mm of tilt taken out), still about
+  9 mm off afterwards. That is the backup's known limit, so it stays.
+
+## Hand calibration on the Quest 3 (Batch G, `hand-menus`, 2026-11-21)
+
+Pressing A0 and C8 with an index finger instead of touching them with the controller
+tip. The touch is where the fingertip rests while the key is held (the median of the
+frames from 0.06 to 0.3 s after it goes down, `SettledTouch`), and the learned hand
+offset is the average of the last 4 hand calibrations (`handBiasSamples` in the
+profile). Round 7: the fingertip stayed within 4-6 mm while held, but the calibration
+still needed about 8 mm of nudging, mostly up and down (+7.7 mm); round 5 needed 6-17
+mm. The controller tip measures 1.3 mm RMS, so it stays the accurate way. Goal for
+hands: under 5 mm without nudging. Ideas not built yet: about 8 touches (every C)
+fitted together, and making the controller tip the normal way to set up. The hand
+Middle C fix (one touch) moved the keys 12-19 mm by itself, so it may be dropped.
+Round 8 (2026-11-21) failed: about 12 mm of nudging (10 mm of it down), and the piano
+came out tilted, left end about 12 mm high. Cause: `HandSpan` evens out the turn and the
+width of a hand calibration, not the height of its two ends, and the fingertip pressed
+A0 14 mm higher than C8. Across five hand calibrations the ends were 7 to 20 mm apart in
+height, either way round, while the controller's were level. **Decision:** the controller
+tip is the normal way to set up; hand calibration stays as a backup with both ends at
+their average height; the hand Middle C fix and the 8-touch idea are dropped (branch
+`batchH-controller-setup`).
 
 ## Phase summary
 
@@ -113,7 +151,9 @@ starting state; `AnchoredCalibrationSession` — `Confirm`,
 grip, `SongTransport` leaves the confirming A alone, `CalibrationPanel`
 highlights the banner and shows the applied fix. No scene change.
 
-**In-headset checklist.** Development builds show the ten device-test
+**In-headset checklist** (removed 2026-11-14, with #8: the Phase 5 column is
+gone, and every test round now uses the file-based checklist panel in
+`docs/building.md`). Development builds showed the ten device-test
 steps in a column to the right of the calibration panel
 (`DeviceChecklist` in Core, tested; `DeviceChecklistRunner` added at
 runtime by `CalibrationPanel`, no scene change). Each step ticks itself
@@ -338,15 +378,69 @@ the keys 14 mm. Nobody nudged height this round, so that is still untested.
 **Fingertips still untested against drift:** no presses after the relaunch. 423
 presses before it give the baseline: +0.5 mm along the keys, spread 3.6 mm.
 
+## Quest 3 round 1 (2026-11-13)
+
+First round on the Quest 3: a development build of `main` right after the Quest 3
+move, on a fresh install (so first-time setup). Pictures, logs and attempts are in
+`Milestones/2026-11-13-quest3-round1/`.
+
+- **Tip calibration:** 47.5 mm from the controller origin, RMS 1.32 mm over 301
+  samples (Quest 2: 1.58 mm). Ryan used his finger as the pivot.
+- **Fresh calibration:** key width 23.5 mm, span 120.0 cm (expect about 119.9).
+  Every fresh calibration still needed about +12 to +14 mm in z by eye; the saved
+  bias is (-4.5, +4.4, +13.9) mm.
+- **The finger is not the cause.** Ryan had been touching with the controller tip
+  pressed on his own finger resting on the key. A bare-tip calibration needed the
+  same z nudge. Why the touch and the eye disagree by about 14 mm in z is open:
+  the tip point found with a finger pivot, or passthrough showing the keys a little
+  off. Telling them apart: redo the tip calibration with the bare tip in a fixed dent.
+- **The Middle C fix undoes the bias (#15).** It compares the raw touch with the
+  keys on show, which already include the bias, so every fix pulls z back by about
+  the bias and Ryan nudged it straight back:
+
+| Time | Touch | Error x / y / z (mm) | Applied (mm) | Then, by eye |
+|---|---|---|---|---|
+| 22:39 | tip on finger, after a relaunch | -13.9 / -13.3 / -6.9 | -13.9, -10.0, -6.9 | Looked about 20 mm off; recalibrated |
+| 22:59:08 | bare tip, old calibration | -5.1 / -3.9 / -17.4 | -5.1, 0, -17.4 | Recalibrated |
+| 22:59:31 | bare tip, fresh calibration | +11.5 / +3.1 / -13.9 | +11.5, 0, -13.9 | z +13.8 |
+| 23:01 | bare tip, after relaunch and recenter | -10.6 / -13.4 / -12.9 | -10.6, -10.0, -12.9 | x +11.4, y +16.3, z +15.0 |
+
+  x is only where along Middle C's 23.5 mm front edge the tip landed, so one touch
+  cannot measure it well either.
+- **Launch (#17):** the keys started about a piano width to the right at both
+  relaunches (pictures at 22:38 and 23:00), with the anchor loaded fine
+  (`load status=Success`). A recenter brought them back, within about 5-10 mm by eye.
+- Drift after time away was not measured on the Quest 3 yet.
+
+## Batch G round 1 (2026-11-14): Middle C fix passed
+
+`batchG-middlec-bias` (#15): a Middle C touch now has the calibration bias taken
+off before the fix is worked out. Bare-tip touches all round:
+
+| Touch | Log | Result |
+|---|---|---|
+| Straight after a fresh calibration | `verify error ... total 1.7 mm, calibration bias (-4.5, +4.4, +13.9) mm taken off the touch -- keys left alone` | Pass: it read about -14 mm before the fix |
+| Keys pushed 47.6 mm sideways, then a touch | `+40.2 / -6.9 / +3.2`, applied +40.2 mm along the keys | Pass: back within 7 mm, which is where along the 23.5 mm edge the tip landed |
+
+The new bias learned from bare-tip touches: (+2.0, +4.4, +14.4) mm. The launch
+problem (#17) was caught by the new `[LaunchPose]` log: a recenter moves the anchor
+and the head by different amounts (21 and 91 deg at 13:35:43), so until the first
+recenter they are in different frames. Being measured further in the next round.
+
 ## What's next
 
-1. Measure observation 2: a seated Middle C fix with the y value written
+1. ~~#15: take the calibration bias off a Middle C touch~~: done, see above.
+2. #17: find why the keys start a piano width to the right at launch.
+3. ~~Retest drift after time away on the Quest 3 (#3)~~: passed in round 9, 69
+   minutes away with no nudge.
+4. Measure observation 2: a seated Middle C fix with the y value written
    down (`verify error x/y/z mm` in the log). Then decide whether the
    fix's vertical part (capped at 10 mm) is enough, or whether a dedicated
    height check is needed.
-2. Fix the checklist's step 4 not advancing, before it is used again.
-3. Two-point correction (C3 + C6) for yaw/width errors a one-point fix
+5. ~~Fix the checklist's step 4 not advancing~~: the Phase 5 checklist was
+   removed on 2026-11-14 (#8).
+6. Two-point correction (C3 + C6) for yaw/width errors a one-point fix
    cannot remove — the Core maths (`SolveTwoPoint`) already exists, and the
    flow already has the states.
-4. Promote anchored calibration from development-only to release once it has
+7. Promote anchored calibration from development-only to release once it has
    survived a user-test session.

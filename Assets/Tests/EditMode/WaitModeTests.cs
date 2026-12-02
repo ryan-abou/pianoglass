@@ -25,6 +25,59 @@ namespace PianoGlass.Tests.EditMode
         private static ScoringSession Wait(SongData song) =>
             new ScoringSession(song, TimingWindows.Default, pitchOnly: true);
 
+        private static ScoringSession Wait(SongData song, PracticeHand hand) =>
+            new ScoringSession(song, TimingWindows.Default, pitchOnly: true, hand: hand);
+
+        private static SongData SplitChord() => new SongData("split", 120f, new[]
+        {
+            new SongNote(G4, 0.0, 0.5, NoteHand.Right),
+            new SongNote(C4, 0.0, 0.5, NoteHand.Left),
+            new SongNote(E4, 0.5, 0.5, NoteHand.Left),
+            new SongNote(D4, 1.0, 0.5, NoteHand.Right),
+        });
+
+        [Test]
+        public void WaitModeNeverWaitsForTheOtherHand()
+        {
+            ScoringSession s = Wait(SplitChord(), PracticeHand.Right);
+            s.OnNoteOn(G4, 0.0, 1.0);
+            Assert.AreEqual(1.0, s.NextDueTime, 1e-9, "skips the left-hand note at 0.5 s");
+        }
+
+        [Test]
+        public void AChordSplitAcrossHandsWaitsOnlyForYourHand()
+        {
+            ScoringSession s = Wait(SplitChord(), PracticeHand.Left);
+            CollectionAssert.AreEqual(new[] { C4 }, s.WaitingPitches());
+            s.OnNoteOn(C4, 0.0, 1.0);
+            Assert.AreEqual(0.5, s.NextDueTime, 1e-9);
+        }
+
+        [Test]
+        public void WithBothAChordSplitAcrossHandsWaitsForEveryKey()
+        {
+            ScoringSession s = Wait(SplitChord(), PracticeHand.Both);
+            CollectionAssert.AreEquivalent(new[] { G4, C4 }, s.WaitingPitches());
+            s.OnNoteOn(G4, 0.0, 1.0);
+            Assert.AreEqual(0.0, s.NextDueTime, 1e-9, "still holding for the left hand's C4");
+            s.OnNoteOn(C4, 0.0, 1.0);
+            Assert.AreEqual(0.5, s.NextDueTime, 1e-9, "then the left hand's E4");
+        }
+
+        [Test]
+        public void ASharedNoteIsOnePressInWaitMode()
+        {
+            var song = new SongData("shared", 120f, new[]
+            {
+                new SongNote(C4, 0.0, 0.5, NoteHand.Shared),
+                new SongNote(D4, 1.0, 0.5, NoteHand.Left),
+            });
+            ScoringSession s = Wait(song, PracticeHand.Left);
+            s.OnNoteOn(C4, 0.0, 1.0);
+            Assert.AreEqual(1, s.Correct);
+            Assert.AreEqual(1.0, s.NextDueTime, 1e-9);
+        }
+
         [Test]
         public void TheRightKeyIsCorrectNeverPerfect()
         {
@@ -39,12 +92,41 @@ namespace PianoGlass.Tests.EditMode
         }
 
         [Test]
-        public void HowEarlyOrLateItIsPressedDoesNotMatter()
+        public void HowLateItIsPressedDoesNotMatter()
         {
             ScoringSession s = Wait(Melody());
-            s.OnNoteOn(C4, -2.5, 1.0);  // long before it arrives
+            s.OnNoteOn(C4, 3.0, 1.0);  // long after it arrived (the clock held)
             Assert.AreEqual(1, s.Correct);
             Assert.AreEqual(0, s.WrongNotes.Count);
+        }
+
+        [Test]
+        public void ItCanBePlayedHalfASecondEarlyButNoMore()
+        {
+            ScoringSession s = Wait(Melody());
+            s.OnNoteOn(C4, -2.5, 1.0);  // long before it arrives: round 16, memory fade let this race ahead
+            Assert.AreEqual(0, s.Correct, "too early: not a hit");
+            Assert.AreEqual(1, s.WrongNotes.Count, "it is a wrong note (Ryan, round 16)");
+            Assert.AreEqual(1, s.ExtraCount, "an extra press, before it was due");
+            Assert.AreEqual(C4, s.LastWrongNote.expectedPitch, "naming the note it was early for");
+            Assert.AreEqual(-2500.0, s.LastWrongNote.errorMs, 1e-6);
+            Assert.AreEqual(0.0, s.NextDueTime, 1e-9, "still waiting for it");
+
+            s.OnNoteOn(C4, -0.4, 1.0);
+            Assert.AreEqual(1, s.Correct, "0.4 s early is fine");
+            Assert.AreEqual(1, s.WrongNotes.Count);
+        }
+
+        [Test]
+        public void TheEarlyLimitIsRealSecondsAtAnyTempo()
+        {
+            // At half speed, half a real second is a quarter of a second of song.
+            ScoringSession s = Wait(Melody());
+            s.OnNoteOn(C4, -0.3, 0.5);
+            Assert.AreEqual(0, s.Correct);
+            Assert.AreEqual(1, s.WrongNotes.Count, "0.6 real seconds early");
+            s.OnNoteOn(C4, -0.2, 0.5);
+            Assert.AreEqual(1, s.Correct);
         }
 
         [Test]
@@ -95,6 +177,84 @@ namespace PianoGlass.Tests.EditMode
             s.OnNoteOn(E4, 0.0, 1.0);
             Assert.AreEqual(0.5, s.NextDueTime, 1e-9, "chord done");
             CollectionAssert.AreEqual(new[] { D4 }, s.WaitingPitches());
+        }
+
+        [Test]
+        public void AChordPlayedOneKeyAtATimeDoesNotMoveOn()
+        {
+            var held = new HashSet<int>();
+            ScoringSession s = Wait(WithChord());
+            s.IsHeld = held.Contains;
+
+            // Each key pressed and let go before the next.
+            foreach (int pitch in new[] { C4, E4, G4 })
+            {
+                held.Add(pitch);
+                s.OnNoteOn(pitch, 0.0, 1.0);
+                held.Remove(pitch);
+            }
+            Assert.AreEqual(0.0, s.NextDueTime, 1e-9, "never all down together");
+            Assert.AreEqual(0, s.Correct);
+            Assert.AreEqual(0, s.WrongPitchCount, "the chord's own keys are not wrong");
+            CollectionAssert.AreEquivalent(new[] { C4, E4, G4 }, s.WaitingPitches());
+        }
+
+        [Test]
+        public void AChordHeldDownTogetherMovesOn()
+        {
+            var held = new HashSet<int>();
+            ScoringSession s = Wait(WithChord());
+            s.IsHeld = held.Contains;
+
+            held.Add(G4);
+            s.OnNoteOn(G4, 0.0, 1.0);
+            held.Add(C4);
+            s.OnNoteOn(C4, 0.0, 1.0);
+            CollectionAssert.AreEquivalent(new[] { E4 }, s.WaitingPitches(), "the two held are not waited for");
+            held.Add(E4);
+            s.OnNoteOn(E4, 0.0, 1.0);
+
+            Assert.AreEqual(0.5, s.NextDueTime, 1e-9);
+            Assert.AreEqual(3, s.Correct);
+        }
+
+        [Test]
+        public void LettingGoOfAChordKeyMeansPressingItAgain()
+        {
+            var held = new HashSet<int>();
+            ScoringSession s = Wait(WithChord());
+            s.IsHeld = held.Contains;
+
+            held.Add(C4); s.OnNoteOn(C4, 0.0, 1.0);
+            held.Add(E4); s.OnNoteOn(E4, 0.0, 1.0);
+            held.Remove(C4);
+            held.Add(G4); s.OnNoteOn(G4, 0.0, 1.0);
+            Assert.AreEqual(0.0, s.NextDueTime, 1e-9, "C let go before G came");
+
+            held.Add(C4); s.OnNoteOn(C4, 0.0, 1.0);
+            Assert.AreEqual(0.5, s.NextDueTime, 1e-9, "all three down now");
+        }
+
+        [Test]
+        public void AKeyHeldOverFromTheLastChordHasToBePressedAgain()
+        {
+            var held = new HashSet<int>();
+            var song = new SongData("again", 120f, new[]
+            {
+                new SongNote(C4, 0.0, 0.5), new SongNote(E4, 0.0, 0.5),
+                new SongNote(C4, 0.5, 0.5), new SongNote(G4, 0.5, 0.5),
+            });
+            ScoringSession s = Wait(song);
+            s.IsHeld = held.Contains;
+
+            held.Add(C4); s.OnNoteOn(C4, 0.0, 1.0);
+            held.Add(E4); s.OnNoteOn(E4, 0.0, 1.0);
+            Assert.AreEqual(0.5, s.NextDueTime, 1e-9);
+
+            held.Add(G4); s.OnNoteOn(G4, 0.5, 1.0);
+            Assert.AreEqual(0.5, s.NextDueTime, 1e-9, "C is still down from before, but not pressed for this chord");
+            s.OnNoteOn(C4, 0.5, 1.0);
+            Assert.AreEqual(double.PositiveInfinity, s.NextDueTime);
         }
 
         [Test]
@@ -187,7 +347,8 @@ namespace PianoGlass.Tests.EditMode
         {
             Suggestion s = SuggestionPicker.Pick(100, 80, AttemptRecord.BothHands, new List<BarGroup>(), false, false, AttemptRecord.Wait);
             Assert.AreEqual(SuggestionRule.PlayInTime, s.Rule);
-            Assert.AreEqual(SuggestionAction.None, s.Action);
+            Assert.AreEqual(SuggestionAction.PlayInTime, s.Action);
+            StringAssert.DoesNotContain("A0", s.Message, "the piano shortcuts are gone (#41)");
         }
 
         [Test]
@@ -198,14 +359,6 @@ namespace PianoGlass.Tests.EditMode
             Suggestion s = SuggestionPicker.Pick(90, 80, AttemptRecord.BothHands, BarGrouping.Build(bars), false, false, AttemptRecord.Wait);
             Assert.AreEqual(SuggestionRule.WeakBars, s.Rule);
         }
-
-        [Test]
-        public void ATempoChordCarriesOnForWaitMode()
-        {
-            Assert.AreEqual(ChordAction.ToggleWait, TransportChord.OnNoteOn(TransportChord.D1, n => n == TransportChord.A0));
-            Assert.AreEqual(ChordAction.None, TransportChord.OnNoteOn(TransportChord.D1, n => false));
-        }
-
         // ---- The clock ------------------------------------------------------
 
         private SongClock _clock;

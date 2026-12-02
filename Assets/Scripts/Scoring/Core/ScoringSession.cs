@@ -27,7 +27,9 @@ namespace PianoGlass.Scoring
     /// each note until it is played: only the earliest unjudged note or chord
     /// is accepted, whenever it is pressed; the right key is Correct, never
     /// PERFECT or GREAT; any other key is wrong and names what is awaited.
-    /// Nothing can be missed. A chord's keys may come in any order.
+    /// Nothing can be missed. A chord's keys may come in any order, but are
+    /// only played once they are all held down together (Ryan, 2026-11-15:
+    /// pressing them one at a time moved on); see <see cref="IsHeld"/>.
     /// </summary>
     public sealed class ScoringSession
     {
@@ -44,6 +46,9 @@ namespace PianoGlass.Scoring
         public int Correct { get; private set; }
         /// <summary>Wait mode: judged on pitch alone, with the clock holding.</summary>
         public bool PitchOnly { get; }
+        /// <summary>Which notes are this attempt's. The rest are never scored
+        /// or waited for, and pressing one is a wrong key like any other.</summary>
+        public PracticeHand Hand { get; }
 
         public int NotesHit => Perfect + Great + Good + Correct;
         public int NotesMissed => Miss;
@@ -83,6 +88,35 @@ namespace PianoGlass.Scoring
         // Wait mode only. Presses there can share a song time, the clock being
         // held, so its streak is counted as they come rather than sorted after.
         private int _run, _bestRun;
+        /// <summary>Wait mode: the awaited chord's pitches pressed since the
+        /// last chord was played. Each still has to be held when the last comes.</summary>
+        private readonly HashSet<int> _down = new HashSet<int>();
+
+        /// <summary>Wait mode: whether a key is still held down (MidiInput).
+        /// A chord is played once all its keys are down at the same moment.
+        /// Null: every key pressed counts as still held, so a chord's keys may
+        /// come one at a time.</summary>
+        public Func<int, bool> IsHeld { get; set; }
+
+        /// <summary>Where the song was paused before a resume count-in backed
+        /// it up to the start of the beat (round 15). The notes before this
+        /// were already judged; played again, they aren't judged again, and
+        /// pressing one isn't a wrong note either.</summary>
+        public double ReplayUntil { get; set; } = double.NegativeInfinity;
+
+        /// <summary>A press of a note already judged before the back-up,
+        /// within the GOOD window of it: not scored at all.</summary>
+        private bool IsReplayPress(int pitch, double pressSongTime, double window)
+        {
+            if (pressSongTime > ReplayUntil + window) return false;
+            foreach (int i in _scorable)
+            {
+                SongNote n = Song.Notes[i];
+                if (n.StartTime >= ReplayUntil) break; // in start order
+                if (_judged[i] && n.Pitch == pitch && Math.Abs(pressSongTime - n.StartTime) <= window) return true;
+            }
+            return false;
+        }
 
         /// <param name="isPlayable">Whether a pitch is on the player's
         /// keyboard; null means every pitch is.</param>
@@ -95,18 +129,21 @@ namespace PianoGlass.Scoring
         /// <param name="scoreNotesUntil">Song time at and after which notes
         /// are not part of this attempt: the end of a practice loop.</param>
         /// <param name="pitchOnly">Wait mode's rules (see above).</param>
+        /// <param name="hand">Goes by each note's own hand, not its pitch.</param>
         public ScoringSession(SongData song, TimingWindows windows, Func<int, bool> isPlayable = null,
                               double scoreNotesFrom = double.NegativeInfinity,
                               double scoreNotesUntil = double.PositiveInfinity,
-                              bool pitchOnly = false)
+                              bool pitchOnly = false, PracticeHand hand = PracticeHand.All)
         {
             Song = song ?? throw new ArgumentNullException(nameof(song));
             Windows = windows;
             PitchOnly = pitchOnly;
+            Hand = hand;
             _judged = new bool[song.Notes.Count];
 
             for (int i = 0; i < song.Notes.Count; i++)
-                if ((isPlayable == null || isPlayable(song.Notes[i].Pitch)) &&
+                if (song.Notes[i].BelongsTo(hand) &&
+                    (isPlayable == null || isPlayable(song.Notes[i].Pitch)) &&
                     song.Notes[i].StartTime >= scoreNotesFrom - 1e-9 &&
                     song.Notes[i].StartTime < scoreNotesUntil - 1e-9)
                     _scorable.Add(i);
@@ -121,12 +158,12 @@ namespace PianoGlass.Scoring
         public void OnNoteOn(int pitch, double pressSongTime, double tempo)
         {
             NoteTempo(tempo);
+            double window = NoteJudge.WindowSongSeconds(Windows.goodMs, tempo);
             if (PitchOnly)
             {
-                OnNoteOnWaiting(pitch, pressSongTime);
+                OnNoteOnWaiting(pitch, pressSongTime, window, tempo);
                 return;
             }
-            double window = NoteJudge.WindowSongSeconds(Windows.goodMs, tempo);
 
             int match = -1;
             int nearestOther = -1;
@@ -162,6 +199,7 @@ namespace PianoGlass.Scoring
                                            pressSongTime, error, j));
                 return;
             }
+            if (IsReplayPress(pitch, pressSongTime, window)) return;
 
             var wrong = new WrongNote { pressedPitch = pitch, pressTime = pressSongTime };
             if (nearestOther >= 0)
@@ -180,27 +218,69 @@ namespace PianoGlass.Scoring
                 wrong.bar = Song.BarOf(pressSongTime);
                 ExtraCount++;
             }
+            wrong.hand = wrong.expectedNoteIndex >= 0 ? HandOf(wrong.expectedNoteIndex) : "";
             _wrong.Add(wrong);
             LastWrongNote = wrong;
             WrongNotePlayed?.Invoke(wrong);
         }
 
-        private void OnNoteOnWaiting(int pitch, double pressSongTime)
+        private void OnNoteOnWaiting(int pitch, double pressSongTime, double window, double tempo)
         {
             double due = NextDueTime;
             if (double.IsPositiveInfinity(due)) return;
 
             int first = -1;
+            bool inChord = false;
             foreach (int i in _scorable)
             {
                 SongNote n = Song.Notes[i];
                 if (_judged[i] || Math.Abs(n.StartTime - due) > SameTimeSeconds) continue;
                 if (first < 0) first = i;
-                if (n.Pitch != pitch) continue;
-                Record(JudgementResult.Hit(i, n.Pitch, Song.BarOf(n.StartTime), n.StartTime,
-                                           pressSongTime, 0.0, Judgement.Correct));
+                if (n.Pitch == pitch) inChord = true;
+            }
+
+            if (inChord)
+            {
+                // Too early: a wrong note, an extra press before it was due,
+                // and it still has to be played when it comes (round 16: with
+                // memory fade it went in 5 s early, racing ahead of the song).
+                if (due - pressSongTime > WaitEarlySeconds * tempo + SameTimeSeconds)
+                {
+                    SongNote early = Song.Notes[first];
+                    var tooEarly = new WrongNote
+                    {
+                        kind = WrongNote.Extra, pressedPitch = pitch, pressTime = pressSongTime,
+                        expectedPitch = early.Pitch, expectedNoteIndex = first, bar = Song.BarOf(early.StartTime),
+                        errorMs = NoteJudge.ErrorMs(pressSongTime, due, tempo),
+                    };
+                    ExtraCount++;
+                    _run = 0;
+                    tooEarly.hand = HandOf(first);
+                    _wrong.Add(tooEarly);
+                    LastWrongNote = tooEarly;
+                    WrongNotePlayed?.Invoke(tooEarly);
+                    return;
+                }
+                _down.Add(pitch);
+                // Every key of the chord pressed since the last one, and still down.
+                foreach (int i in _scorable)
+                {
+                    SongNote n = Song.Notes[i];
+                    if (_judged[i] || Math.Abs(n.StartTime - due) > SameTimeSeconds) continue;
+                    if (n.Pitch == pitch) continue; // just pressed: down right now
+                    if (!_down.Contains(n.Pitch) || (IsHeld != null && !IsHeld(n.Pitch))) return;
+                }
+                foreach (int i in new List<int>(_scorable))
+                {
+                    SongNote n = Song.Notes[i];
+                    if (_judged[i] || Math.Abs(n.StartTime - due) > SameTimeSeconds) continue;
+                    Record(JudgementResult.Hit(i, n.Pitch, Song.BarOf(n.StartTime), n.StartTime,
+                                               pressSongTime, 0.0, Judgement.Correct));
+                }
+                _down.Clear();
                 return;
             }
+            if (IsReplayPress(pitch, pressSongTime, window)) return;
 
             SongNote awaited = Song.Notes[first];
             var wrong = new WrongNote
@@ -210,6 +290,7 @@ namespace PianoGlass.Scoring
             };
             WrongPitchCount++;
             _run = 0;
+            wrong.hand = wrong.expectedNoteIndex >= 0 ? HandOf(wrong.expectedNoteIndex) : "";
             _wrong.Add(wrong);
             LastWrongNote = wrong;
             WrongNotePlayed?.Invoke(wrong);
@@ -217,6 +298,11 @@ namespace PianoGlass.Scoring
 
         /// <summary>Notes this close together are one chord.</summary>
         private const double SameTimeSeconds = 1e-6;
+
+        /// <summary>Wait mode: how early, in real seconds, the awaited note
+        /// can be played before it reaches the keys. About when it is in
+        /// sight and close; any earlier is guessing ahead of the song.</summary>
+        public const double WaitEarlySeconds = 0.5;
 
         /// <summary>Song time of the earliest note not yet judged: where the
         /// clock holds in wait mode. +inf when every note is done.</summary>
@@ -230,14 +316,19 @@ namespace PianoGlass.Scoring
             }
         }
 
-        /// <summary>The pitches of that note or chord still to be pressed.</summary>
+        /// <summary>The pitches of that note or chord still to be pressed: not
+        /// the ones already held down for it.</summary>
         public List<int> WaitingPitches()
         {
             var pitches = new List<int>();
             double due = NextDueTime;
             foreach (int i in _scorable)
-                if (!_judged[i] && Math.Abs(Song.Notes[i].StartTime - due) <= SameTimeSeconds)
-                    pitches.Add(Song.Notes[i].Pitch);
+            {
+                if (_judged[i] || Math.Abs(Song.Notes[i].StartTime - due) > SameTimeSeconds) continue;
+                int p = Song.Notes[i].Pitch;
+                bool down = _down.Contains(p) && (IsHeld == null || IsHeld(p));
+                if (!down) pitches.Add(p);
+            }
             return pitches;
         }
 
@@ -261,8 +352,17 @@ namespace PianoGlass.Scoring
             if (tempo > 0 && tempo < LowestTempo) LowestTempo = tempo;
         }
 
+        /// <summary>The attempt file's name for a note's hand: "left", "right",
+        /// or empty when the song doesn't say or both hands share it.</summary>
+        private string HandOf(int noteIndex)
+        {
+            NoteHand h = Song.Notes[noteIndex].Hand;
+            return h == NoteHand.Left ? AttemptHands.Left : h == NoteHand.Right ? AttemptHands.Right : "";
+        }
+
         private void Record(JudgementResult r)
         {
+            r.hand = HandOf(r.noteIndex);
             _judged[r.noteIndex] = true;
             _results.Add(r);
             switch (r.judgement)
@@ -359,6 +459,7 @@ namespace PianoGlass.Scoring
                 tempo = tempo, inputOffsetMs = inputOffsetMs, windows = Windows,
                 score = Score, accuracy = Accuracy, rank = ResultRank.For(Accuracy),
                 mode = PitchOnly ? AttemptRecord.Wait : AttemptRecord.Continuous,
+                hand = AttemptHands.For(Hand),
                 bestStreak = PitchOnly ? _bestRun : StreakCalculator.Best(_results, _wrong),
                 perfect = Perfect, great = Great, good = Good, miss = Miss, correct = Correct,
                 notesHit = NotesHit, notesMissed = NotesMissed,

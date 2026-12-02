@@ -59,6 +59,7 @@ namespace PianoGlass.Scoring
         [SerializeField] private SongClock clock;
         [SerializeField] private SongTransport transport;
         [SerializeField] private KeyboardCalibration calibration;
+        [SerializeField] private CurrentSong current;
         [Tooltip("Recorded as 'metronome' in each attempt: whether it clicked at any point.")]
         [SerializeField] private Metronome metronome;
 
@@ -104,7 +105,7 @@ namespace PianoGlass.Scoring
         private SongData _song;
         private readonly List<(int pitch, double realtime)> _pending = new List<(int, double)>();
         private double _lastSongTime = double.NegativeInfinity;
-        private int _lastWraps;
+        private int _lastWraps, _lastRewinds;
         private string _startedUtc;
         private bool _metronomeUsed;
         private string _path;
@@ -115,11 +116,19 @@ namespace PianoGlass.Scoring
             if (transport == null) transport = FindAnyObjectByType<SongTransport>();
             if (calibration == null) calibration = FindAnyObjectByType<KeyboardCalibration>();
             if (metronome == null) metronome = FindAnyObjectByType<Metronome>();
-            // The same song SongTransport, NoteHighway and the highlighter each
-            // build; one shared song source arrives with MIDI file loading.
-            _song = SongData.TwinkleTwinkleLittleStar();
+            if (current == null) current = FindAnyObjectByType<CurrentSong>();
+            _song = current != null ? current.Song : null;
             PrepareClockFormatting();
+            Archive.StartLoading(AttemptsDirectory, a => Debug.Log(
+                a.LoadError != null
+                    ? $"[Score] earlier attempts: read stopped after {a.Count}: {a.LoadError}"
+                    : $"[Score] earlier attempts: {a.Count} read in {a.LoadMilliseconds} ms off the main thread" +
+                      (a.Unreadable > 0 ? $", {a.Unreadable} unreadable" : "")));
         }
+
+        /// <summary>Every saved attempt's header, for comparing with earlier
+        /// attempts without reading files when the card opens (#4).</summary>
+        public AttemptArchive Archive { get; } = new AttemptArchive();
 
         /// <summary>The first local time on the headset took about 380 ms
         /// (measured 2026-11-05), which froze the first press of play when
@@ -139,11 +148,25 @@ namespace PianoGlass.Scoring
         private void OnEnable()
         {
             if (MidiInput.Instance != null) MidiInput.Instance.NoteOn += OnNoteOn;
+            if (current != null) current.SongChanged += OnSongChanged;
         }
 
         private void OnDisable()
         {
             if (MidiInput.Instance != null) MidiInput.Instance.NoteOn -= OnNoteOn;
+            if (current != null) current.SongChanged -= OnSongChanged;
+        }
+
+        /// <summary>A different song or hand: whatever was running is over.</summary>
+        private void OnSongChanged()
+        {
+            if (Session != null && !AttemptSaved && Session.JudgedCount + Session.WrongNotes.Count > 0)
+                Save(AttemptRecord.Abandoned);
+            Session = null;
+            _pending.Clear();
+            _song = current.Song;
+            _lastSongTime = double.NegativeInfinity;
+            AttemptReset?.Invoke();
         }
 
         private void OnNoteOn(int note, int velocity, double time)
@@ -151,7 +174,6 @@ namespace PianoGlass.Scoring
             if (clock == null || !clock.IsPlaying) return;
             // Mid-calibration, or the A that confirms the keys: not playing yet.
             if (calibration != null && (!calibration.IsPlacementValid || calibration.AwaitingConfirmation)) return;
-            if (transport != null && transport.IsRestartChordNote(note) && !SongUses(note)) return;
             _pending.Add((note, MidiInput.Instance.ToRealtime(time)));
         }
 
@@ -181,8 +203,16 @@ namespace PianoGlass.Scoring
                 _lastSongTime = songTime;
             }
 
-            // Restart (or any seek backwards): the attempt so far is over.
-            if (songTime < _lastSongTime - 1e-6)
+            // The back-up before a resume count-in (round 15): the same
+            // attempt goes on, and what was judged before the pause stays
+            // judged. The notes played again are not scored a second time.
+            bool rewound = clock.ResumeRewinds != _lastRewinds;
+            _lastRewinds = clock.ResumeRewinds;
+            if (rewound && Session != null && !AttemptSaved)
+                Session.ReplayUntil = clock.ReplayUntil;
+
+            // Restart (or any other seek backwards): the attempt so far is over.
+            if (songTime < _lastSongTime - 1e-6 && !rewound)
             {
                 if (Session != null && !AttemptSaved && Session.JudgedCount + Session.WrongNotes.Count > 0)
                     Save(AttemptRecord.Abandoned);
@@ -219,6 +249,21 @@ namespace PianoGlass.Scoring
                 Debug.Log($"[Score] wait mode {(transport.WaitMode ? "on" : "off")}: new attempt from here");
                 Session = null;
                 _pending.Clear();
+            }
+
+            // No-piano mode (#44): nothing can be heard, so nothing is scored.
+            // An attempt under way when the player chose it is kept as abandoned.
+            if (SongTransport.NoPiano)
+            {
+                if (Session != null && !AttemptSaved)
+                {
+                    if (Session.JudgedCount + Session.WrongNotes.Count > 0) Save(AttemptRecord.Abandoned);
+                    Debug.Log("[Score] no piano: nothing scored from here");
+                    Session = null;
+                    AttemptReset?.Invoke();
+                }
+                _pending.Clear();
+                return;
             }
 
             if (Session == null) Begin(songTime, tempo);
@@ -299,7 +344,10 @@ namespace PianoGlass.Scoring
             Session = new ScoringSession(_song, new TimingWindows(perfectMs, greatMs, goodMs),
                                          layout != null ? (Func<int, bool>)layout.Contains : null,
                                          scoreFrom, scoreUntil,
-                                         transport != null && transport.WaitMode);
+                                         transport != null && transport.WaitMode,
+                                         current != null ? current.Hand : PracticeHand.All);
+            // Wait mode: a chord counts once all its keys are down together.
+            if (MidiInput.Instance != null) Session.IsHeld = MidiInput.Instance.IsHeld;
             AttemptReset?.Invoke();
             Session.Judged += r => NoteJudged?.Invoke(r);
             Session.WrongNotePlayed += w => WrongNotePlayed?.Invoke(w);
@@ -366,18 +414,13 @@ namespace PianoGlass.Scoring
                 Directory.CreateDirectory(Path.GetDirectoryName(_path));
                 File.WriteAllText(_path, JsonUtility.ToJson(rec, true));
                 LastSavedPath = _path;
+                Archive.Put(_path, rec);
             }
             catch (Exception e)
             {
                 Debug.LogError($"[Score] attempt not saved to {_path}: {e.Message}");
             }
             return rec;
-        }
-
-        private bool SongUses(int pitch)
-        {
-            foreach (SongNote n in _song.Notes) if (n.Pitch == pitch) return true;
-            return false;
         }
 
         private static string Slug(string title)
