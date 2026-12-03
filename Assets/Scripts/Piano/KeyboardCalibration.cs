@@ -67,6 +67,11 @@ namespace PianoGlass.Piano
         public Transform PointerTip => pointerTip;
         public bool IsCalibrated => Layout != null;
 
+        /// <summary>Something on show needs the player first (a first-time
+        /// setup step, #43): touches are ignored until it is answered, so a
+        /// trigger pulled off a tile never places a key.</summary>
+        public static bool Hold { get; set; }
+
         /// <summary>The configured white key depth, in metres.</summary>
         public float WhiteKeyDepth => whiteKeyDepth;
 
@@ -264,6 +269,11 @@ namespace PianoGlass.Piano
         /// fingertip that pressed the key, when calibrating with hands (#5).</summary>
         public void CapturePointAt(Vector3 point, bool byHand = false)
         {
+            if (Hold)
+            {
+                Debug.Log("[Calibration] touch ignored: the setup is asking something first");
+                return;
+            }
             _owner?.SetTouchSource(byHand);
             switch (CurrentStage)
             {
