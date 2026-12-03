@@ -38,6 +38,7 @@ namespace PianoGlass.EditorTools
         /// asset; the others are v3 thick glass at three body strengths.</summary>
         public static GlassTokens Variant(string name)
         {
+            name = name.Replace("+halo", "");
             var shipped = AssetDatabase.LoadAssetAtPath<GlassTokens>(TokensPath);
             GlassTokens t = shipped != null ? UnityEngine.Object.Instantiate(shipped) : ScriptableObject.CreateInstance<GlassTokens>();
             // A new scene unloads unused assets; without this the copy is
@@ -45,11 +46,15 @@ namespace PianoGlass.EditorTools
             t.hideFlags = HideFlags.HideAndDontSave;
             if (name == "today") return t;
 
-            float body = name == "clear" ? 0.30f : name == "dense" ? 0.76f : 0.50f;
-            float milk = name == "clear" ? 0.30f : name == "dense" ? 0.16f : 0.22f;
+            float body = name == "clearest" ? 0.15f : name == "clear" ? 0.30f : name == "dense" ? 0.76f : 0.50f;
+            float milk = name == "clearest" ? 0.32f : name == "clear" ? 0.30f : name == "dense" ? 0.16f : 0.22f;
+            // "lit": lighter than a dim room, like 9:41's digits over the
+            // dark leaves. What light-sensing glass could use in a dim room.
+            bool lit = name == "lit";
+            if (lit) { body = 0.36f; milk = 0.30f; }
             t.panel = new GlassLayer
             {
-                tint = new Color(0.12f, 0.13f, 0.15f, body),
+                tint = lit ? new Color(0.46f, 0.48f, 0.52f, body) : new Color(0.12f, 0.13f, 0.15f, body),
                 cornerRadius = 0.030f, bevelWidth = 0.011f, bevelLight = 0.45f, topGlow = 0.05f,
                 edgeMilk = milk, rimLight = 1.1f, glint = 2.2f, innerShadow = 0.25f, shadow = 0.25f,
             };
@@ -86,10 +91,13 @@ namespace PianoGlass.EditorTools
         [MenuItem("PianoGlass/Preview/Overhaul Glass Sheet")]
         public static void RenderGlassSheet() => Run(output =>
         {
+            string list = GlassPreview.Arg("-previewVariants");
+            string[] variants = string.IsNullOrEmpty(list) ? Variants : list.Split(';');
             foreach (string backdrop in Backdrops())
-                foreach (string variant in Variants)
+                foreach (string variant in variants)
                 {
                     Kit.StrongTextShadow = variant != "today";
+                    Kit.WideHalo = variant.EndsWith("+halo");
                     var k = new Kit(Variant(variant), new Vector3(0f, 0f, -0.75f));
                     SampleCard(k);
                     k.Capture(backdrop, Path.Combine(output, $"glass-{variant}-{Slug(backdrop)}.png"));
@@ -192,6 +200,7 @@ namespace PianoGlass.EditorTools
                 _glass = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
                 _font = GlassFont.GetOrCreate();
                 _textMat = GlassTextMaterial.GetOrCreate(_font);
+
                 if (StrongTextShadow && _textMat != null)
                 {
                     // v3: a darker, wider halo under the text, so it reads
@@ -213,6 +222,11 @@ namespace PianoGlass.EditorTools
                 _cam.allowHDR = false;
                 _cam.allowMSAA = true;
                 camGo.transform.position = cameraPosition;
+                if (WideHalo && HaloFont.Get(_font, out TMP_FontAsset halo, out Material haloMat))
+                {
+                    _font = halo;
+                    _textMat = haloMat;
+                }
             }
 
             public void LookAt(Vector3 target) => _cam.transform.LookAt(target);
@@ -275,6 +289,9 @@ namespace PianoGlass.EditorTools
             public static bool DebugLog = false;
             /// <summary>Set per render: the v3 variants use the stronger text halo.</summary>
             public static bool StrongTextShadow;
+            /// <summary>Set per render: text gets a wide soft dark glow, so
+            /// the glass behind it can stay clear.</summary>
+            public static bool WideHalo;
 
             public TextMeshPro Text(Transform parent, string text, float size, Color colour, Vector2 at,
                                     Anchor anchor, float width, float wrapHeight = 0f, bool noShadow = false)
