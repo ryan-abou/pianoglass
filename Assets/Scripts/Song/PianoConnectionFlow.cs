@@ -115,7 +115,9 @@ namespace PianoGlass.Song
             }
         }
 
-        public string Title => Popup switch
+        public string Title => TitleFor(Popup);
+
+        public static string TitleFor(PianoPopup popup) => popup switch
         {
             PianoPopup.Connect => "Connect your piano",
             PianoPopup.Unplugged => "Your piano was unplugged",
@@ -123,7 +125,9 @@ namespace PianoGlass.Song
             _ => null,
         };
 
-        public string Detail => Popup switch
+        public string Detail => DetailFor(Popup);
+
+        public static string DetailFor(PianoPopup popup) => popup switch
         {
             PianoPopup.Connect => "Plug its USB cable into the headset. Without it the app can't hear what you play, so there's no score.",
             PianoPopup.Unplugged => "The song is paused. Plug it back in to keep your score.",
@@ -131,7 +135,9 @@ namespace PianoGlass.Song
             _ => null,
         };
 
-        public string ButtonLabel => Popup switch
+        public string ButtonLabel => ButtonLabelFor(Popup);
+
+        public static string ButtonLabelFor(PianoPopup popup) => popup switch
         {
             PianoPopup.Connect => ContinueLabel,
             PianoPopup.Unplugged => ContinueShortLabel,
