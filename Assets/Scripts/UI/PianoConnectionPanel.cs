@@ -31,10 +31,20 @@ namespace PianoGlass.UI
 
         private RectTransform _canvas;
         private PianoPopupView _view;
+        private static PianoConnectionPanel _instance;
+
+        /// <summary>The first-time setup's "Without a piano" (#43).</summary>
+        public static void PlayWithoutPiano()
+        {
+            if (_instance == null) return;
+            _instance._flow.ChooseNoPiano();
+            _instance._transport.SetNoPiano(_instance._flow.NoPiano);
+            Debug.Log($"[Piano] no piano chosen in setup{(_instance._flow.NoPiano ? ": no-piano mode" : ", but one is plugged in")}");
+        }
         private PianoPopup _shown = PianoPopup.None;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Add() => new GameObject(nameof(PianoConnectionPanel)).AddComponent<PianoConnectionPanel>();
+        private static void Add() => _instance = new GameObject(nameof(PianoConnectionPanel)).AddComponent<PianoConnectionPanel>();
 
         private void Start()
         {
@@ -73,10 +83,12 @@ namespace PianoGlass.UI
             if (_flow.Popup != before) Debug.Log($"[Piano] popup {before} -> {_flow.Popup}");
 
             _transport.SetNoPiano(_flow.NoPiano);
-            SongTransport.PlayBlocked = _flow.Popup != PianoPopup.None;
+            SongTransport.PlayBlocked = _flow.Popup != PianoPopup.None || FirstRunSetup.Showing;
 
             bool keysReady = _calibration.IsPlacementValid && !_calibration.NeedsPlayer && !LaunchResync.WaitingForRecenter;
-            PianoPopup show = _flow.Popup == PianoPopup.Connect && !keysReady ? PianoPopup.None : _flow.Popup;
+            // The Connect popup also waits for the first-time setup, which
+            // asks the same thing; after it, it is the safety net.
+            PianoPopup show = _flow.Popup == PianoPopup.Connect && (!keysReady || FirstRunSetup.Active) ? PianoPopup.None : _flow.Popup;
             if (show == _shown) return;
 
             if (show != PianoPopup.None && _shown == PianoPopup.None) PlaceInFront();

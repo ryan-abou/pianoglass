@@ -130,7 +130,8 @@ namespace PianoGlass.UI
         private void LateUpdate()
         {
             Compose();
-            bool show = (_lines.Count > 0 || _cells.Count > 0) && ResultsCard.StatusShown && !LaunchResync.WaitingForRecenter;
+            bool show = (_lines.Count > 0 || _cells.Count > 0) && ResultsCard.StatusShown && !LaunchResync.WaitingForRecenter &&
+                        !FirstRunSetup.Showing;
             if (_canvas.gameObject.activeSelf != show) _canvas.gameObject.SetActive(show);
             Place();
             if (!show) return;
