@@ -42,6 +42,9 @@ namespace PianoGlass.EditorTools
             ("08-settings-look", new Vector3(0f, 0f, -1.0f), k => Settings(k, 2)),
             ("08a-settings-look-presets", new Vector3(0f, 0f, -1.0f), k => Settings(k, 2, true)),
             ("08b-settings-look-each-colour", new Vector3(0f, 0f, -1.0f), k => Settings(k, 2, false)),
+            ("08c-settings-look-colour-rows", new Vector3(0f, -0.03f, -1.2f), LookColourRows),
+            ("08d-colour-dots", new Vector3(0f, 0f, -1.0f), k => ColourPage(k, false)),
+            ("08e-colour-ring", new Vector3(0f, 0f, -1.0f), k => ColourPage(k, true)),
             ("09-song-panel", new Vector3(0f, 0f, -0.8f), SongPanel),
             ("09-song-panel-app", new Vector3(0f, 0f, -0.8f), k => AppSongPanel(k, false)),
             ("09-song-panel-playing-app", new Vector3(0f, 0f, -0.8f), k => AppSongPanel(k, true)),
@@ -565,6 +568,150 @@ namespace PianoGlass.EditorTools
                 Label("Panels");
                 Buttons(40f, 14.5f, ("Put panels back", false));
             }
+        }
+
+        // ------------------------------------------------------------------
+        // Colour picking (Ryan, 2026-12-02: more freedom than presets,
+        // similar colours allowed)
+        // ------------------------------------------------------------------
+
+        /// <summary>How strong a picked hue is drawn: the app chooses the
+        /// saturation and brightness, so every colour reads over the room.</summary>
+        private static readonly (string Name, float S, float V)[] Strengths =
+            { ("Soft", 0.38f, 0.96f), ("Normal", 0.58f, 0.94f), ("Bold", 0.80f, 0.92f) };
+
+        private static Color Hue(float degrees, int strength = 1) =>
+            Color.HSVToRGB(Mathf.Repeat(degrees, 360f) / 360f, Strengths[strength].S, Strengths[strength].V);
+
+        /// <summary>The Look tab with one row per colour: its colour, then a
+        /// chevron to its picker. Presets stay as a starting point.</summary>
+        private static void LookColourRows(Kit k)
+        {
+            const float w = 340f, pad = 20f, left = -w * 0.5f + pad, inner = w - pad * 2f, right = w * 0.5f - pad;
+            const float labelGap = 14f, sectionGap = 26f, rowH = 44f, section = sectionGap + labelGap;
+            float h = 98f + pad + section + 40f + section + rowH * 5f + 10f + rowH + section + 40f;
+            Transform root = k.Root(new Vector3(0f, 0.27f - h * 0.5f * Mm, 0f));
+            k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
+            float top = h * 0.5f;
+            k.Text(root, "<b>Settings</b>", 21f, k.Primary, new Vector2(left, top - 18f), Anchor.TopLeft, 200f);
+            k.Button(root, new Vector2(right - 36f, top - 32f), new Vector2(72f, 32f), "Done", true, 14f);
+            k.PillBar(root, new Vector2(0f, top - 78f), new Vector2(inner, 40f), new[] { "Play", "Keys", "Look" }, 2);
+            float y = top - 98f;
+            void Label(string text)
+            {
+                y -= sectionGap;
+                k.Text(root, text, 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 260f);
+                y -= labelGap;
+            }
+            void Group((string name, Color? colour, string value)[] rows)
+            {
+                float gh = rowH * rows.Length;
+                k.Glass(root, GlassStyle.Row, new Vector2(0f, y - gh * 0.5f), new Vector2(inner, gh), 1.4f);
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    float ry = y - rowH * (i + 0.5f);
+                    k.Text(root, rows[i].name, 15f, k.Primary, new Vector2(left + 14f, ry), Anchor.Left, 180f);
+                    k.Text(root, "›", 20f, k.Secondary, new Vector2(right - 14f, ry + 1f), Anchor.Right, 20f);
+                    if (rows[i].colour.HasValue)
+                        k.Swatch(root, new Vector2(right - 14f - 18f - 11f, ry), 22f, rows[i].colour.Value, false);
+                    if (rows[i].value != null)
+                        k.Text(root, rows[i].value, 14f, k.Secondary, new Vector2(right - 14f - 18f, ry), Anchor.Right, 120f);
+                    if (i > 0)
+                        k.Glass(root, GlassStyle.Pill, new Vector2((left + 14f + right) * 0.5f, y - rowH * i),
+                                new Vector2(right - (left + 14f), 0.8f), 1f, new Color(1f, 1f, 1f, 0.18f), true, order: 3);
+                }
+                y -= gh;
+            }
+            Label("Menu glass");
+            k.PillBar(root, new Vector2(0f, y - 20f), new Vector2(inner, 40f), new[] { "Bright room", "Dim room" },
+                      GlassTokens.Room == RoomLight.Dim ? 1 : 0, 14f);
+            y -= 40f;
+            Label("Note colours");
+            Group(new (string, Color?, string)[]
+            {
+                ("Left hand", Sand, null), ("Right hand", Blue, null), ("Correct", Mint, null),
+                ("Wrong", Coral, null), ("Missed", GlassTokens.Hex("#5A636E"), null),
+            });
+            y -= 10f;
+            Group(new (string, Color?, string)[] { ("Start from a preset", null, "Classic") });
+            Label("Panels");
+            k.Button(root, new Vector2(0f, y - 20f), new Vector2(inner, 40f), "Put panels back", false, 14.5f);
+        }
+
+        /// <summary>The picker for one colour (Left hand here), opened from
+        /// its row: a hue ring, the chosen colour as a falling note in the
+        /// middle, and three strengths. <paramref name="smooth"/>: idea 3,
+        /// one smooth ring with a knob you drag; otherwise idea 2, 24 dots.
+        /// Nothing is blocked: small dots outside the ring show where your
+        /// other colours are, so a look-alike is a choice, not an accident.</summary>
+        private static void ColourPage(Kit k, bool smooth)
+        {
+            const float w = 340f, pad = 20f, left = -w * 0.5f + pad, inner = w - pad * 2f, right = w * 0.5f - pad;
+            const float ringR = 92f, dot = 20f, ringArea = 262f;
+            const float labelGap = 14f, sectionGap = 26f;
+            float h = 62f + ringArea + sectionGap + labelGap + 40f + pad;
+            Transform root = k.Root(new Vector3(0f, 0.27f - h * 0.5f * Mm, 0f));
+            k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
+            float top = h * 0.5f, headY = top - 32f;
+
+            // Header: back to Look on the left, the colour's name, Done.
+            k.Button(root, new Vector2(left + 38f, headY), new Vector2(76f, 32f), "‹  Look", false, 14f);
+            k.Text(root, "<b>Left hand</b>", 19f, k.Primary, new Vector2(0f, headY), Anchor.Centre, 160f);
+            k.Button(root, new Vector2(right - 36f, headY), new Vector2(72f, 32f), "Done", true, 14f);
+
+            const float picked = 40f;   // degrees: sand's hue, near enough
+            const int strength = 1;
+            // Centred in its area: the same space above the ring as below it.
+            Vector2 c = new Vector2(0f, top - 62f - ringArea * 0.5f);
+            Vector2 On(float degrees, float r)
+            {
+                // 0 degrees at the top, going clockwise like a clock.
+                float a = (90f - degrees) * Mathf.Deg2Rad;
+                return c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+            }
+
+            if (smooth)
+            {
+                // One band: 144 thin plain wedges edge to edge (the app
+                // would draw it with one small shader instead).
+                const int n = 144;
+                float seg = 2f * Mathf.PI * ringR / n + 0.6f;
+                for (int i = 0; i < n; i++)
+                {
+                    float deg = i * 360f / n;
+                    k.Glass(root, GlassStyle.Pill, On(deg, ringR), new Vector2(seg, 22f), 0.8f, Hue(deg, strength), true,
+                            order: 3, angle: -deg, radiusMm: 0f);
+                }
+                // The knob: a white ring holding the colour, on the band.
+                k.Glass(root, GlassStyle.Pill, On(picked, ringR), new Vector2(36f, 36f), 0.6f,
+                        new Color(0.97f, 0.98f, 1f, 0.95f), order: 5);
+                k.Glass(root, GlassStyle.Pill, On(picked, ringR), new Vector2(26f, 26f), 0.4f, Hue(picked, strength), true, order: 6);
+            }
+            else
+            {
+                for (int i = 0; i < 24; i++)
+                {
+                    float deg = i * 15f;
+                    k.Swatch(root, On(deg, ringR), dot, Hue(deg, strength), Mathf.Approximately(deg, 45f));
+                }
+            }
+
+            // Where your other colours are: a small dot just outside the ring.
+            (float hue, Color colour)[] others = { (210f, Blue), (154f, Mint), (6f, Coral) };
+            foreach (var o in others)
+                k.Glass(root, GlassStyle.Pill, On(o.hue, ringR + 24f), new Vector2(9f, 9f), 0.6f, o.colour, true, order: 4);
+
+            // The middle: the colour as it falls on the highway.
+            Color now = smooth ? Hue(picked, strength) : Hue(45f, strength);
+            k.Glass(root, GlassStyle.Pill, c + new Vector2(0f, 12f), new Vector2(30f, 64f), 0.6f, now, true, order: 4, radiusMm: 7f);
+            k.Text(root, smooth ? "Drag around the ring" : "Tap a colour", 12f, k.Secondary, c + new Vector2(0f, -40f),
+                   Anchor.Centre, 140f);
+
+            float y = c.y - ringArea * 0.5f + 12f;
+            y -= sectionGap;
+            k.Text(root, "Strength", 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 200f);
+            y -= labelGap;
+            k.PillBar(root, new Vector2(0f, y - 20f), new Vector2(inner, 40f), new[] { "Soft", "Normal", "Bold" }, strength, 14f);
         }
 
         // ------------------------------------------------------------------
