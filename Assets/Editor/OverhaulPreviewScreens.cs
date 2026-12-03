@@ -31,6 +31,10 @@ namespace PianoGlass.EditorTools
         {
             ("01-status-strip", new Vector3(0f, 0f, -0.55f), k => StatusStrip(k, false)),
             ("02-status-strip-all-on", new Vector3(0f, 0f, -0.55f), k => StatusStrip(k, true)),
+            ("01-status-strip-app", new Vector3(0f, 0f, -0.55f), k => AppStrip(k, 0)),
+            ("02-status-strip-all-on-app", new Vector3(0f, 0f, -0.55f), k => AppStrip(k, 1)),
+            ("02b-status-strip-wrong-note-app", new Vector3(0f, 0f, -0.55f), k => AppStrip(k, 2)),
+            ("02c-status-strip-setup-app", new Vector3(0f, 0f, -0.75f), k => AppStrip(k, 3)),
             ("03-results-card", new Vector3(0f, 0f, -0.95f), k => Results(k, true)),
             ("04-results-more-info", new Vector3(0.0f, 0f, -1.25f), ResultsWithDetails),
             ("05-song-picker", new Vector3(0f, 0f, -0.95f), SongList),
@@ -105,6 +109,22 @@ namespace PianoGlass.EditorTools
                     k.Glass(root, GlassStyle.Pill, new Vector2(cx - cell * 0.5f, 0f), new Vector2(1f, 34f), 1f,
                             new Color(1f, 1f, 1f, 0.22f), true);
             }
+        }
+
+        /// <summary>The app's real strip (StatusStripView): 0 as in picture 01,
+        /// 1 as in 02, 2 with a wrong note under the cells, 3 a setup step.</summary>
+        private static void AppStrip(Kit k, int state)
+        {
+            RectTransform canvas = k.Canvas(new Vector3(0f, -0.06f, 0f), new Vector2(200f, 62f));
+            canvas.pivot = new Vector2(0.5f, 0f);
+            var view = new StatusStripView(k.Builder, canvas);
+            var play = new StripPlay { Accuracy = 94, Combo = 23, Score = 12480, Rating = "perfect", Note = "C4", Pressed = true, ErrorMs = 8 };
+            bool all = state == 1;
+            var cells = state == 3 ? null : StatusStripText.Cells(play, true, true, all, all);
+            string message = state == 2 ? StatusStripText.Wrong("D4", "D#4", 9, false)
+                           : state == 3 ? "<b>Right controller: touch the middle of A0's front edge (lowest key) with the tip, pull the trigger. No controller? Press and hold it</b>"
+                           : null;
+            view.Show(cells, message);
         }
 
         /// <summary>The 3-2-1 before a paused song carries on. The digit and
