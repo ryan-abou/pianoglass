@@ -47,7 +47,6 @@ namespace PianoGlass.EditorTools
         {
             string variant = GlassPreview.Arg("-previewVariant") ?? "dense";
             string only = GlassPreview.Arg("-previewOnly");
-            Kit.StrongTextShadow = variant != "today";
             Kit.WideHalo = variant.EndsWith("+halo");
             foreach (string backdrop in Backdrops())
                 foreach (var screen in Screens)

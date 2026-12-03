@@ -99,7 +99,6 @@ namespace PianoGlass.EditorTools
             foreach (string backdrop in Backdrops())
                 foreach (string variant in variants)
                 {
-                    Kit.StrongTextShadow = variant != "today";
                     Kit.WideHalo = variant.EndsWith("+halo");
                     var k = new Kit(Variant(variant), new Vector3(0f, 0f, -0.75f));
                     SampleCard(k);
@@ -204,17 +203,6 @@ namespace PianoGlass.EditorTools
                 _font = GlassFont.GetOrCreate();
                 _textMat = GlassTextMaterial.GetOrCreate(_font);
 
-                if (StrongTextShadow && _textMat != null)
-                {
-                    // v3: a darker, wider halo under the text, so it reads
-                    // over a white wall through clearer glass.
-                    _textMat = new Material(_textMat) { hideFlags = HideFlags.HideAndDontSave };
-                    _textMat.SetColor("_UnderlayColor", new Color(0f, 0f, 0f, 0.90f));
-                    _textMat.SetFloat("_UnderlayOffsetX", 0f);
-                    _textMat.SetFloat("_UnderlayOffsetY", -0.25f);
-                    _textMat.SetFloat("_UnderlayDilate", 0.6f);
-                    _textMat.SetFloat("_UnderlaySoftness", 1f);
-                }
 
                 var camGo = new GameObject("PreviewCamera");
                 _cam = camGo.AddComponent<Camera>();
@@ -290,8 +278,6 @@ namespace PianoGlass.EditorTools
             }
 
             public static bool DebugLog = false;
-            /// <summary>Set per render: the v3 variants use the stronger text halo.</summary>
-            public static bool StrongTextShadow;
             /// <summary>Set per render: text gets a wide soft dark glow, so
             /// the glass behind it can stay clear.</summary>
             public static bool WideHalo;
