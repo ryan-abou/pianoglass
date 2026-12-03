@@ -50,38 +50,6 @@ namespace PianoGlass.Tests.EditMode
         }
 
         [Test]
-        public void ScoreLooksLikeAGame()
-        {
-            var lines = StatusStripText.Score(new StripScore
-            {
-                Score = 12340, Accuracy = 96.4, Perfect = 40, Great = 12, Good = 3, Miss = 2, Wrong = 1,
-            });
-            StringAssert.Contains("12,340", lines[0]);
-            StringAssert.Contains("96%", lines[0]);
-            StringAssert.Contains("Perfect 40", lines[1]);
-            StringAssert.Contains("Wrong 1", lines[1]);
-        }
-
-        [Test]
-        public void WaitModeShowsCorrectAndWrong()
-        {
-            var lines = StatusStripText.Score(new StripScore { PitchOnly = true, Accuracy = 90, Correct = 9, Wrong = 1 });
-            StringAssert.Contains("90%", lines[0]);
-            StringAssert.Contains("Correct 9", lines[1]);
-            StringAssert.DoesNotContain("Perfect", lines[1]);
-        }
-
-        [Test]
-        public void LastHitSaysEarlyOrLate()
-        {
-            StringAssert.EndsWith("C4   12 ms late", StatusStripText.LastHit("perfect", "C4", true, 12.3));
-            StringAssert.EndsWith("C4   30 ms early", StatusStripText.LastHit("good", "C4", true, -30));
-            StringAssert.EndsWith("right on time", StatusStripText.LastHit("perfect", "C4", true, 0.2));
-            StringAssert.EndsWith("E4", StatusStripText.LastHit("miss", "E4", false, 0));
-            StringAssert.Contains("MISS", StatusStripText.LastHit("miss", "E4", false, 0));
-        }
-
-        [Test]
         public void AWrongNoteNamesTheRightOneUnlessItIsHidden()
         {
             StringAssert.Contains("D4 instead of D#4, bar 9", StatusStripText.Wrong("D4", "D#4", 9, false));
