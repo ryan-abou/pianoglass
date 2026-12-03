@@ -114,6 +114,30 @@ namespace PianoGlass.Scoring
             }
             return false;
         }
+
+        /// <summary>The song list's "best" (overhaul, 2026-12-02): each song's
+        /// highest accuracy, keyed by title (what attempts are saved under).
+        /// Whole songs played through in normal mode only: a loop is a few
+        /// bars and wait mode never lets a note go by, so neither is a score
+        /// for the song. Any hand and tempo. A song never finished is missing.</summary>
+        public static Dictionary<string, double> BestBySong(IEnumerable<AttemptRecord> all)
+        {
+            var best = new Dictionary<string, double>();
+            if (all == null) return best;
+            foreach (AttemptRecord p in all)
+            {
+                if (p == null || p.song == null || p.outcome != AttemptRecord.Completed || p.IsLoop) continue;
+                if ((p.mode ?? AttemptRecord.Continuous) != AttemptRecord.Continuous) continue;
+                if (!best.TryGetValue(p.song, out double b) || p.accuracy > b) best[p.song] = p.accuracy;
+            }
+            return best;
+        }
+
+        /// <summary>"92%" for the song list, or a dash when never finished.</summary>
+        public static string BestText(IReadOnlyDictionary<string, double> best, string song) =>
+            song != null && best != null && best.TryGetValue(song, out double b)
+                ? $"{Math.Round(b, MidpointRounding.AwayFromZero):0}%"
+                : "–";
     }
 
     /// <summary>Timing wording and the timing-spread histogram.</summary>
