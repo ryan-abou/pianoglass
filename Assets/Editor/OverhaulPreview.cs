@@ -316,15 +316,29 @@ namespace PianoGlass.EditorTools
                     Anchor.TopLeft => (new Vector2(0f, 1f), TextAlignmentOptions.TopLeft),
                     Anchor.Top => (new Vector2(0.5f, 1f), TextAlignmentOptions.Top),
                     Anchor.TopRight => (new Vector2(1f, 1f), TextAlignmentOptions.TopRight),
-                    Anchor.Left => (new Vector2(0f, 0.5f), TextAlignmentOptions.MidlineLeft),
-                    Anchor.Right => (new Vector2(1f, 0.5f), TextAlignmentOptions.MidlineRight),
-                    _ => (new Vector2(0.5f, 0.5f), TextAlignmentOptions.Midline),
+                    // Middle, not Midline: Midline centres each string on its own
+                    // letters, so "wrong notes" (a g that hangs down) sat higher
+                    // than "missed notes". Middle centres on the font's line, so
+                    // every label in a row shares one baseline.
+                    Anchor.Left => (new Vector2(0f, 0.5f), TextAlignmentOptions.Left),
+                    Anchor.Right => (new Vector2(1f, 0.5f), TextAlignmentOptions.Right),
+                    _ => (new Vector2(0.5f, 0.5f), TextAlignmentOptions.Center),
                 };
                 tmp.alignment = align;
                 tmp.rectTransform.pivot = pivot;
                 tmp.rectTransform.sizeDelta = new Vector2(width, hgt);
                 go.transform.localPosition = new Vector3(at.x, at.y, -0.5f);
                 return tmp;
+            }
+
+            /// <summary>The y to give a centred text of <paramref name="size"/>
+            /// so its baseline lands on <paramref name="baselineY"/>: lines up
+            /// texts of different sizes in one row.</summary>
+            public float OnBaseline(float baselineY, float size)
+            {
+                if (_font == null) return baselineY;
+                var f = _font.faceInfo;
+                return baselineY + (f.ascentLine + f.descentLine) * 0.5f / f.pointSize * size;
             }
 
             /// <summary>An iOS-style switch: a pill track, a white knob.</summary>
