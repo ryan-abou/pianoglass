@@ -13,30 +13,59 @@ MonoBehaviour:
   m_Name: GlassTokens
   m_EditorClassIdentifier: PianoGlass.UI.Core::PianoGlass.UI.GlassTokens
   panel:
-    tint: {r: 0.1, g: 0.12, b: 0.15, a: 0.56}
-    cornerRadius: 0.028
-    bevelWidth: 0.009
-    bevelLight: 1
-    topGlow: 0.07
-  row:
-    tint: {r: 0.55, g: 0.6, b: 0.66, a: 0.16}
-    cornerRadius: 0.016
-    bevelWidth: 0.004
-    bevelLight: 0.6
-    topGlow: 0.04
-  pill:
-    tint: {r: 0.6, g: 0.65, b: 0.7, a: 0.22}
-    cornerRadius: 0
-    bevelWidth: 0.003
-    bevelLight: 0.8
+    tint: {r: 0.12, g: 0.13, b: 0.15, a: 0.76}
+    cornerRadius: 0.03
+    bevelWidth: 0.011
+    bevelLight: 0.45
     topGlow: 0.05
+    edgeMilk: 0.16
+    rimLight: 1.1
+    glint: 2.2
+    innerShadow: 0.25
+    shadow: 0.25
+  panelDim:
+    tint: {r: 0.46, g: 0.48, b: 0.52, a: 0.36}
+    cornerRadius: 0.03
+    bevelWidth: 0.011
+    bevelLight: 0.45
+    topGlow: 0.05
+    edgeMilk: 0.3
+    rimLight: 1.1
+    glint: 2.2
+    innerShadow: 0.25
+    shadow: 0.25
+  row:
+    tint: {r: 0.55, g: 0.58, b: 0.62, a: 0.12}
+    cornerRadius: 0.018
+    bevelWidth: 0.005
+    bevelLight: 0.3
+    topGlow: 0.03
+    edgeMilk: 0.1
+    rimLight: 0.35
+    glint: 0.45
+    innerShadow: 0
+    shadow: 0
+  pill:
+    tint: {r: 0.62, g: 0.65, b: 0.7, a: 0.18}
+    cornerRadius: 0
+    bevelWidth: 0.004
+    bevelLight: 0.4
+    topGlow: 0.05
+    edgeMilk: 0.16
+    rimLight: 0.6
+    glint: 0.8
+    innerShadow: 0.08
+    shadow: 0.1
   lightDirection: {x: -0.45, y: 1}
   parallax: 0.8
   backLight: 0.35
+  glintPower: 3.5
+  shadowSize: 0.014
+  shadowDrop: 0.005
   hairlineColor: {r: 1, g: 1, b: 1, a: 0.55}
   hairlineWidth: 0.0006
-  sheenStrength: 0.07
-  fresnelStrength: 0.14
-  chromaStrength: 0.35
-  textPrimary: {r: 0.9137255, g: 0.93333334, b: 0.9490196, a: 1}
-  textSecondary: {r: 0.6392157, g: 0.68235296, b: 0.7294118, a: 1}
+  sheenStrength: 0.025
+  fresnelStrength: 0.12
+  chromaStrength: 0
+  textPrimary: {r: 0.95686275, g: 0.9647059, b: 0.972549, a: 1}
+  textSecondary: {r: 0.827451, g: 0.8509804, b: 0.8784314, a: 1}

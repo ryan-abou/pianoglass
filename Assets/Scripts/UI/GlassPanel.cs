@@ -174,12 +174,18 @@ namespace PianoGlass.UI
         private void OnEnable()
         {
             if (_renderer != null) _renderer.enabled = _fade > 0f;
+            GlassTokens.RoomChanged += OnRoomChanged;
         }
 
         private void OnDisable()
         {
             if (_renderer != null) _renderer.enabled = false;
+            GlassTokens.RoomChanged -= OnRoomChanged;
         }
+
+        /// <summary>Dim or Bright changed: re-apply the layer on the next
+        /// LateUpdate (a panel's body differs between the two).</summary>
+        private void OnRoomChanged() => _builtScale = -1f;
 
         private void OnDestroy()
         {
