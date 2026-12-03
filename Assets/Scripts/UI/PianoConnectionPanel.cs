@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 using PianoGlass.Midi;
 using PianoGlass.Piano;
@@ -12,7 +11,8 @@ namespace PianoGlass.UI
     /// go on without one. PianoConnectionFlow decides; this feeds it the
     /// keyboard state every frame, pauses the song on an unplug, tells the
     /// transport about no-piano mode, and shows the popup on Liquid Glass
-    /// with its one button (controller ray or a poke).
+    /// with its one button (controller ray or a poke). The glass is
+    /// PianoPopupView (overhaul picture 10).
     ///
     /// It appears in front of the player when it comes up and stays there:
     /// it does not follow the head. The Connect popup waits until the keys
@@ -23,7 +23,6 @@ namespace PianoGlass.UI
     /// </summary>
     public sealed class PianoConnectionPanel : MonoBehaviour
     {
-        private static readonly Vector2 Size = new Vector2(560f, 250f);
         private const float Distance = 0.75f, Drop = 0.12f;
 
         private readonly PianoConnectionFlow _flow = new PianoConnectionFlow();
@@ -31,7 +30,7 @@ namespace PianoGlass.UI
         private KeyboardCalibration _calibration;
 
         private RectTransform _canvas;
-        private TextMeshProUGUI _title, _detail, _buttonLabel;
+        private PianoPopupView _view;
         private PianoPopup _shown = PianoPopup.None;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -53,19 +52,11 @@ namespace PianoGlass.UI
 
         private void Build(GlassBuilder g)
         {
-            _canvas = g.Canvas(transform, "PianoPopupCanvas", Size);
+            _canvas = g.Panel(transform, "PianoPopupCanvas", new Vector2(PianoPopupView.W, PianoPopupView.MinH));
             _canvas.GetComponent<Canvas>().sortingOrder = 40; // over the other glass
-            float left = -Size.x * 0.5f + 22f, width = Size.x - 44f;
-            _title = g.Text(_canvas, "Title", 24f, g.Primary, TextAlignmentOptions.TopLeft,
-                            new Vector2(left, Size.y * 0.5f - 18f), width, true);
-            _detail = g.Text(_canvas, "Detail", 16f, g.Secondary, TextAlignmentOptions.TopLeft,
-                             new Vector2(left, Size.y * 0.5f - 58f), width);
-            _detail.textWrappingMode = TextWrappingModes.Normal;
-            _detail.overflowMode = TextOverflowModes.Overflow;
-            ((RectTransform)_detail.transform).sizeDelta = new Vector2(width, 60f);
-            GlassButton button = g.Pill(_canvas, "Button", new Vector2(0f, -Size.y * 0.5f + 50f),
-                                        new Vector2(width, 60f), "", OnPressed, out _buttonLabel, 19f);
-            button.AlwaysShown = true;
+            _view = new PianoPopupView(g, _canvas);
+            _view.Pressed += OnPressed;
+            _view.Button.AlwaysShown = true;
         }
 
         private void Update()
@@ -92,9 +83,7 @@ namespace PianoGlass.UI
             _shown = show;
             _canvas.gameObject.SetActive(show != PianoPopup.None);
             if (show == PianoPopup.None) return;
-            _title.text = _flow.Title;
-            _detail.text = _flow.Detail;
-            _buttonLabel.text = _flow.ButtonLabel;
+            _view.Show(_flow.Title, _flow.Detail, _flow.ButtonLabel, show == PianoPopup.Reconnected);
         }
 
         private void OnPressed()
