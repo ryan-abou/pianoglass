@@ -114,9 +114,10 @@ marks over: `adb shell rm /sdcard/Android/data/com.ryanabourjeili.pianoglass/fil
 **The status strip and the test info panel (#37).** Players see one small
 status strip (`StatusStrip`): setup steps and problems, the keys' numbers while
 setting up (key width, span, nudge, turn), and the score like a game while
-playing (points, accuracy, perfect/great/good/miss/wrong, the last hit, a wrong
-note's name for 4 s). It is hidden when it has nothing to say and never follows
-the head. The old status panel (MIDI bridge, calibration readout) is now test
+playing: cells for accuracy and combo, plus score and the last hit's word if
+Settings' Play tab turns them on (overhaul, 2026-12-03), with a wrong note's name
+for 4 s under them. It is hidden when it has nothing to say, while the first-time
+setup or a piano popup is up, and never follows the head. The old status panel (MIDI bridge, calibration readout) is now test
 info: release builds switch it off, and dev builds put it right of C8.
 
 **Recording mode** (hold the left grip, then press Y) switches off every debug
