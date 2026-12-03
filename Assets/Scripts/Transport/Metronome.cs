@@ -41,6 +41,22 @@ namespace PianoGlass.Transport
         [Range(0f, 1f)] [SerializeField] private float accentVolume = 0.9f;
 
         private const string PrefsKey = "PianoGlass.Metronome";
+        private const string VolumeKey = "PianoGlass.Metronome.Volume";
+
+        /// <summary>Settings' volume slider: how loud, as a share of the
+        /// volumes above. Step 3 is how loud it always was; the top step is
+        /// as loud as an AudioSource goes for the accent.</summary>
+        public static readonly float[] VolumeSteps = { 0.2f, 0.45f, 0.7f, 1f, 1.1f };
+        public const int DefaultVolumeStep = 3;
+        public int VolumeStep { get; private set; } = DefaultVolumeStep;
+        private float Gain => VolumeSteps[VolumeStep];
+
+        public void SetVolumeStep(int step)
+        {
+            VolumeStep = Mathf.Clamp(step, 0, VolumeSteps.Length - 1);
+            PlayerPrefs.SetInt(VolumeKey, VolumeStep);
+            PlayerPrefs.Save();
+        }
         // A count-in queues 9 clicks at 160 BPM and 17 at 320 (a fast song
         // at 200%), on top of the song's own: voices to spare.
         private const int Voices = 24;
@@ -77,6 +93,7 @@ namespace PianoGlass.Transport
             }
 
             IsOn = PlayerPrefs.GetInt(PrefsKey, 0) == 1;
+            VolumeStep = Mathf.Clamp(PlayerPrefs.GetInt(VolumeKey, DefaultVolumeStep), 0, VolumeSteps.Length - 1);
             AudioSettings.GetDSPBufferSize(out int length, out int buffers);
             int rate = AudioSettings.outputSampleRate;
             double bufferMs = rate > 0 ? 1000.0 * length * buffers / rate : 0.0;
@@ -174,7 +191,7 @@ namespace PianoGlass.Transport
                 AudioSource v = _voices[_nextVoice];
                 _nextVoice = (_nextVoice + 1) % Voices;
                 v.clip = c.Accent ? _accent : _click;
-                v.volume = c.Accent ? accentVolume : volume;
+                v.volume = Mathf.Min(1f, (c.Accent ? accentVolume : volume) * Gain);
                 v.PlayScheduled(c.DspTime);
             }
         }
@@ -201,7 +218,7 @@ namespace PianoGlass.Transport
                 AudioSource v = _voices[_nextVoice];
                 _nextVoice = (_nextVoice + 1) % Voices;
                 v.clip = accent ? _accent : _click;
-                v.volume = accent ? accentVolume : volume;
+                v.volume = Mathf.Min(1f, (accent ? accentVolume : volume) * Gain);
                 v.PlayScheduled(dspNow + secondsFromNow[i] - OutputLatencySeconds);
             }
             _schedule.MarkScheduledThrough(nextBeatSongTime);
