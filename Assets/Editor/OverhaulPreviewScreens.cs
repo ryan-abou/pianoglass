@@ -34,10 +34,11 @@ namespace PianoGlass.EditorTools
             ("05-song-picker", new Vector3(0f, 0f, -0.95f), SongList),
             ("06-which-hand", new Vector3(0f, 0f, -0.95f), WhichHand),
             ("07-settings-play", new Vector3(0f, 0f, -0.95f), k => Settings(k, 0)),
-            ("08-settings-colours", new Vector3(0f, 0f, -0.95f), k => Settings(k, 2)),
+            ("08-settings-look", new Vector3(0f, 0f, -1.0f), k => Settings(k, 2)),
             ("09-song-panel", new Vector3(0f, 0f, -0.8f), SongPanel),
             ("10-popup-unplugged", new Vector3(0f, 0f, -0.95f), Popup),
             ("11-setup-step", new Vector3(0f, 0f, -0.95f), SetupStep),
+            ("13-setup-room-light", new Vector3(0f, 0f, -0.95f), SetupRoom),
             ("12-resume-countdown", new Vector3(0f, 0f, -0.55f), Countdown),
         };
 
@@ -313,11 +314,12 @@ namespace PianoGlass.EditorTools
         private static void Settings(Kit k, int tab)
         {
             Transform root = k.Root(new Vector3(0f, 0.01f, 0f));
-            const float w = 340f, h = 470f, left = -w * 0.5f + 20f, inner = w - 40f;
+            // The Look tab is taller: it adds the menu glass choice on top.
+            float w = 340f, h = tab == 2 ? 544f : 470f, left = -w * 0.5f + 20f, inner = w - 40f;
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
             k.Text(root, "<b>Settings</b>", 21f, k.Primary, new Vector2(left, h * 0.5f - 18f), Anchor.TopLeft, 200f);
             k.Button(root, new Vector2(-left - 36f, h * 0.5f - 32f), new Vector2(72f, 32f), "Done", true, 14f);
-            k.PillBar(root, new Vector2(0f, h * 0.5f - 78f), new Vector2(inner, 40f), new[] { "Play", "Keys", "Colours" }, tab);
+            k.PillBar(root, new Vector2(0f, h * 0.5f - 78f), new Vector2(inner, 40f), new[] { "Play", "Keys", "Look" }, tab);
 
             float y = h * 0.5f - 122f;
             if (tab == 0)
@@ -344,6 +346,11 @@ namespace PianoGlass.EditorTools
             }
             else
             {
+                // Dim or Bright (decided 2026-12-02); "Auto" joins after P5.
+                k.Text(root, "Menu glass", 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 260f);
+                k.PillBar(root, new Vector2(0f, y - 30f), new Vector2(inner, 40f), new[] { "Bright room", "Dim room" },
+                          GlassTokens.Room == RoomLight.Dim ? 1 : 0, 14f);
+                y -= 74f;
                 k.Text(root, "Theme", 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 260f);
                 k.PillBar(root, new Vector2(0f, y - 30f), new Vector2(inner, 40f), new[] { "Calm", "Bright", "Strong" }, 0, 14f);
                 y -= 74f;
@@ -441,7 +448,7 @@ namespace PianoGlass.EditorTools
             const float w = 560f, h = 420f;
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
             k.Text(root, "Setup", 13f, k.Secondary, new Vector2(0f, h * 0.5f - 22f), Anchor.Centre, 200f);
-            StepDots(k, root, new Vector2(0f, h * 0.5f - 46f), 3, 0);
+            StepDots(k, root, new Vector2(0f, h * 0.5f - 46f), 4, 1);
             k.Text(root, "<b>How will you play?</b>", 26f, k.Primary, new Vector2(0f, h * 0.5f - 92f), Anchor.Centre, 480f);
 
             (string title, string sub)[] choices = { ("With my piano", "Plug its USB cable into the headset"), ("Without a piano", "Follow along, no score") };
@@ -454,6 +461,48 @@ namespace PianoGlass.EditorTools
                 k.Text(root, choices[i].sub, 12.5f, k.Secondary, new Vector2(cx, -76f), Anchor.Centre, 210f);
             }
             k.Button(root, new Vector2(-w * 0.5f + 70f, -h * 0.5f + 34f), new Vector2(100f, 40f), "Back", false, 15f);
+        }
+
+        /// <summary>Setup step 1: the room light, which picks the glass every
+        /// later panel uses. Each tile shows a little menu on that kind of wall.</summary>
+        private static void SetupRoom(Kit k)
+        {
+            Transform root = k.Root(new Vector3(0f, 0.02f, 0f));
+            const float w = 560f, h = 420f;
+            k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
+            k.Text(root, "Setup", 13f, k.Secondary, new Vector2(0f, h * 0.5f - 22f), Anchor.Centre, 200f);
+            StepDots(k, root, new Vector2(0f, h * 0.5f - 46f), 4, 0);
+            k.Text(root, "<b>Is your room bright or dim?</b>", 26f, k.Primary, new Vector2(0f, h * 0.5f - 92f), Anchor.Centre, 480f);
+
+            bool dimPicked = GlassTokens.Room == RoomLight.Dim;
+            (string title, string sub)[] choices =
+            {
+                ("Bright", "Daylight or ceiling lights on"),
+                ("Dim", "A lamp, or evening light"),
+            };
+            for (int i = 0; i < 2; i++)
+            {
+                bool dim = i == 1, picked = dim == dimPicked;
+                float cx = (i - 0.5f) * 236f;
+                k.Glass(root, GlassStyle.Row, new Vector2(cx, -22f), new Vector2(220f, 190f), 1.4f, picked ? LitSoft : (Color?)null);
+
+                // The little wall, and what shows through the little menu on it.
+                var wall = new Vector2(cx, 22f);
+                k.Glass(root, GlassStyle.Row, wall, new Vector2(160f, 96f), 0.9f,
+                        dim ? new Color(0.07f, 0.075f, 0.09f, 0.95f) : new Color(0.93f, 0.90f, 0.84f, 0.97f),
+                        true, order: 4, radiusMm: 8f);
+                if (dim) MiniKeys(k, root, wall + new Vector2(0f, -6f), 120f, null, null, 0.3f);
+                Color card = dim ? new Color(0.46f, 0.48f, 0.52f, 0.36f) : new Color(0.12f, 0.13f, 0.15f, 0.76f);
+                k.Glass(root, GlassStyle.Row, wall, new Vector2(92f, 58f), 0.5f, card, order: 7, radiusMm: 7f);
+                for (int line = 0; line < 2; line++)
+                    k.Glass(root, GlassStyle.Pill, wall + new Vector2(line == 0 ? -8f : -16f, 10f - line * 16f),
+                            new Vector2(line == 0 ? 56f : 40f, 7f), 0.3f, new Color(0.96f, 0.97f, 0.98f, line == 0 ? 0.95f : 0.7f),
+                            true, order: 8);
+
+                k.Text(root, $"<b>{choices[i].title}</b>", 17f, k.Primary, new Vector2(cx, -52f), Anchor.Centre, 210f);
+                k.Text(root, choices[i].sub, 12.5f, k.Secondary, new Vector2(cx, -76f), Anchor.Centre, 210f);
+            }
+            k.Text(root, "You can change this in Settings.", 12.5f, k.Secondary, new Vector2(0f, -h * 0.5f + 34f), Anchor.Centre, 300f);
         }
 
         // ------------------------------------------------------------------

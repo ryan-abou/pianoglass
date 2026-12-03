@@ -32,19 +32,22 @@ namespace PianoGlass.EditorTools
         // Glass variants
         // ------------------------------------------------------------------
 
-        public static readonly string[] Variants = { "today", "clear", "balanced", "dense" };
+        public static readonly string[] Variants = { "dense", "lit", "clear", "balanced" };
 
-        /// <summary>The token set for a variant. "today" is the shipped
-        /// asset; the others are v3 thick glass at three body strengths.</summary>
+        /// <summary>The token set for a variant. "dense" and "lit" are the
+        /// shipped asset in a bright and a dim room (exactly what ships, and
+        /// they set <see cref="GlassTokens.Room"/> to match); "today" is the
+        /// asset as it is; the rest are round 1 experiments.</summary>
         public static GlassTokens Variant(string name)
         {
             name = name.Replace("+halo", "");
+            GlassTokens.Room = name == "lit" ? RoomLight.Dim : RoomLight.Bright;
             var shipped = AssetDatabase.LoadAssetAtPath<GlassTokens>(TokensPath);
             GlassTokens t = shipped != null ? UnityEngine.Object.Instantiate(shipped) : ScriptableObject.CreateInstance<GlassTokens>();
             // A new scene unloads unused assets; without this the copy is
             // destroyed and GlassPanel.Apply silently falls back to defaults.
             t.hideFlags = HideFlags.HideAndDontSave;
-            if (name == "today") return t;
+            if (name == "today" || name == "dense" || name == "lit") return t;
 
             float body = name == "clearest" ? 0.15f : name == "clear" ? 0.30f : name == "dense" ? 0.76f : 0.50f;
             float milk = name == "clearest" ? 0.32f : name == "clear" ? 0.30f : name == "dense" ? 0.16f : 0.22f;
@@ -381,7 +384,7 @@ namespace PianoGlass.EditorTools
                 {
                     // On its own, not on a panel: the panel's dense glass, or
                     // it vanishes against a white wall.
-                    Color body = Tokens.panel.tint;
+                    Color body = Tokens.Layer(GlassStyle.Panel).tint;
                     if (prominent) body = new Color(0.30f, 0.32f, 0.36f, Mathf.Max(body.a, 0.80f));
                     Glass(parent, GlassStyle.Panel, centre, size, 1.0f, body, order: 0, radiusMm: size.y * 0.5f);
                 }
