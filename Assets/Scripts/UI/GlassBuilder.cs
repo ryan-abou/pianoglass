@@ -11,7 +11,7 @@ namespace PianoGlass.UI
     /// nothing is looked up and everything matches the picker. Canvas units are
     /// millimetres (scale 0.001); positions are from the panel's centre.
     /// </summary>
-    public sealed class GlassBuilder
+    public sealed partial class GlassBuilder
     {
         public const float PanelDepth = 0.002f, RowDepth = 0.0014f, PillDepth = 0.001f;
         public const int OrderPanel = -6, OrderRow = -5, OrderPill = -3;
@@ -25,9 +25,13 @@ namespace PianoGlass.UI
         public readonly GlassTokens Tokens;
         public readonly Color Primary, Secondary;
 
-        public GlassBuilder(SongPicker style)
+        public GlassBuilder(SongPicker style) : this(style.Style) { }
+
+        /// <summary>From the parts themselves: the overhaul preview, in the
+        /// editor, where there is no song picker to ask.</summary>
+        public GlassBuilder((TMP_FontAsset font, Material text, Material glass, GlassTokens tokens) parts)
         {
-            (Font, TextMaterial, GlassMaterial, Tokens) = style.Style;
+            (Font, TextMaterial, GlassMaterial, Tokens) = parts;
             Primary = Tokens != null ? Tokens.textPrimary : GlassTokens.DefaultTextPrimary;
             Secondary = Tokens != null ? Tokens.textSecondary : GlassTokens.DefaultTextSecondary;
         }
