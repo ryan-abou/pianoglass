@@ -67,6 +67,11 @@ namespace PianoGlass.EditorTools
             ("11-setup-step", new Vector3(0f, 0f, -0.95f), SetupStep),
             ("13-setup-room-light", new Vector3(0f, 0f, -0.95f), SetupRoom),
             ("12-resume-countdown", new Vector3(0f, 0f, -0.55f), Countdown),
+            ("10-popup-unplugged-app", new Vector3(0f, 0f, -0.95f), k => AppPopup(k, PianoPopup.Unplugged)),
+            ("10b-popup-connect-app", new Vector3(0f, 0f, -0.95f), k => AppPopup(k, PianoPopup.Connect)),
+            ("10c-popup-reconnected-app", new Vector3(0f, 0f, -0.95f), k => AppPopup(k, PianoPopup.Reconnected)),
+            ("12-resume-countdown-app", new Vector3(0f, 0f, -0.55f), k => AppCountdown(k, 2, 0, 0)),
+            ("12b-resume-countdown-dots-app", new Vector3(0f, 0f, -0.55f), k => AppCountdown(k, 0, 5, 2)),
         };
 
         [MenuItem("PianoGlass/Preview/Overhaul Screens")]
@@ -131,6 +136,25 @@ namespace PianoGlass.EditorTools
                            : state == 3 ? "<b>Right controller: touch the middle of A0's front edge (lowest key) with the tip, pull the trigger. No controller? Press and hold it</b>"
                            : null;
             view.Show(cells, message);
+        }
+
+        /// <summary>The app's real piano popup (PianoPopupView), with the
+        /// words PianoConnectionFlow gives each state.</summary>
+        private static void AppPopup(Kit k, PianoPopup state)
+        {
+            RectTransform canvas = k.Canvas(new Vector3(0f, 0.02f, 0f), new Vector2(PianoPopupView.W, PianoPopupView.MinH));
+            var view = new PianoPopupView(k.Builder, canvas);
+            view.Show(PianoConnectionFlow.TitleFor(state), PianoConnectionFlow.DetailFor(state),
+                      PianoConnectionFlow.ButtonLabelFor(state), state == PianoPopup.Reconnected);
+        }
+
+        /// <summary>The app's real countdown (CountdownView): a digit, or a
+        /// row of beats with some filled.</summary>
+        private static void AppCountdown(Kit k, int number, int dots, int filled)
+        {
+            RectTransform canvas = k.Canvas(new Vector3(0f, -0.02f, 0f), new Vector2(CountdownView.Circle, CountdownView.Circle));
+            UnityEngine.Object.DestroyImmediate(canvas.GetComponent<GlassPanel>());
+            new CountdownView(k.Builder, canvas).Show(number, dots, filled);
         }
 
         /// <summary>The 3-2-1 before a paused song carries on. The digit and
