@@ -1,0 +1,385 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using PianoGlass.UI;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace PianoGlass.EditorTools
+{
+    /// <summary>
+    /// Preview pictures for the visual overhaul (2026-12-02), for Ryan to
+    /// approve before anything goes on the headset. Mock layouts, but drawn
+    /// with the real LiquidGlass shader, GlassPanel's own quad and property
+    /// code, and the real Outfit font, then composited over a backdrop the
+    /// way the Quest puts the app over passthrough (GlassPreview.CaptureOver).
+    ///
+    ///   Unity.exe -batchmode -quit -projectPath ... -buildTarget Android
+    ///     -executeMethod PianoGlass.EditorTools.OverhaulPreview.RenderGlassSheet
+    ///     -previewBackdrops "room.png;white.png;dark.png" -previewOut folder
+    ///
+    /// Not -nographics: it needs a GPU device to render.
+    /// </summary>
+    public static partial class OverhaulPreview
+    {
+        private const string TokensPath = "Assets/UI/GlassTokens.asset";
+        private const string MaterialPath = "Assets/LiquidGlass.mat";
+        private const float Mm = 0.001f;
+
+        // ------------------------------------------------------------------
+        // Glass variants
+        // ------------------------------------------------------------------
+
+        public static readonly string[] Variants = { "today", "clear", "balanced", "dense" };
+
+        /// <summary>The token set for a variant. "today" is the shipped
+        /// asset; the others are v3 thick glass at three body strengths.</summary>
+        public static GlassTokens Variant(string name)
+        {
+            var shipped = AssetDatabase.LoadAssetAtPath<GlassTokens>(TokensPath);
+            GlassTokens t = shipped != null ? UnityEngine.Object.Instantiate(shipped) : ScriptableObject.CreateInstance<GlassTokens>();
+            // A new scene unloads unused assets; without this the copy is
+            // destroyed and GlassPanel.Apply silently falls back to defaults.
+            t.hideFlags = HideFlags.HideAndDontSave;
+            if (name == "today") return t;
+
+            float body = name == "clear" ? 0.30f : name == "dense" ? 0.76f : 0.50f;
+            float milk = name == "clear" ? 0.30f : name == "dense" ? 0.16f : 0.22f;
+            t.panel = new GlassLayer
+            {
+                tint = new Color(0.12f, 0.13f, 0.15f, body),
+                cornerRadius = 0.030f, bevelWidth = 0.011f, bevelLight = 0.45f, topGlow = 0.05f,
+                edgeMilk = milk, rimLight = 1.1f, glint = 2.2f, innerShadow = 0.25f, shadow = 0.25f,
+            };
+            t.row = new GlassLayer
+            {
+                tint = new Color(0.55f, 0.58f, 0.62f, 0.12f),
+                cornerRadius = 0.018f, bevelWidth = 0.005f, bevelLight = 0.3f, topGlow = 0.03f,
+                edgeMilk = 0.10f, rimLight = 0.35f, glint = 0.45f, innerShadow = 0f, shadow = 0f,
+            };
+            t.pill = new GlassLayer
+            {
+                tint = new Color(0.62f, 0.65f, 0.70f, 0.18f),
+                cornerRadius = 0f, bevelWidth = 0.004f, bevelLight = 0.4f, topGlow = 0.05f,
+                edgeMilk = 0.16f, rimLight = 0.6f, glint = 0.8f, innerShadow = 0.08f, shadow = 0.10f,
+            };
+            t.hairlineColor = new Color(1f, 1f, 1f, 0.55f);
+            t.sheenStrength = 0.025f;
+            t.fresnelStrength = 0.12f;
+            t.chromaStrength = 0f;     // 9:41 has no rainbow
+            t.glintPower = 3.5f;
+            t.shadowSize = 0.014f;
+            t.shadowDrop = 0.005f;
+            t.textPrimary = GlassTokens.Hex("#F4F6F8");
+            t.textSecondary = GlassTokens.Hex("#D3D9E0");
+            return t;
+        }
+
+        // ------------------------------------------------------------------
+        // Entry points
+        // ------------------------------------------------------------------
+
+        /// <summary>The sample card in every variant over every backdrop:
+        /// glass-{variant}-{backdrop}.png.</summary>
+        [MenuItem("PianoGlass/Preview/Overhaul Glass Sheet")]
+        public static void RenderGlassSheet() => Run(output =>
+        {
+            foreach (string backdrop in Backdrops())
+                foreach (string variant in Variants)
+                {
+                    Kit.StrongTextShadow = variant != "today";
+                    var k = new Kit(Variant(variant), new Vector3(0f, 0f, -0.75f));
+                    SampleCard(k);
+                    k.Capture(backdrop, Path.Combine(output, $"glass-{variant}-{Slug(backdrop)}.png"));
+                }
+        });
+
+        // ------------------------------------------------------------------
+        // Layouts
+        // ------------------------------------------------------------------
+
+        /// <summary>A settings card in picture 01's style: one toggle row, a
+        /// dotted slider, colour swatches and a pill bar (picture 03).</summary>
+        private static void SampleCard(Kit k)
+        {
+            Transform root = k.Root(Vector3.zero);
+            const float w = 320f, h = 300f, left = -w * 0.5f + 22f, inner = w - 44f;
+            k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
+
+            float y = h * 0.5f - 24f;
+            k.Glass(root, GlassStyle.Row, new Vector2(left + 18f, y - 18f), new Vector2(36f, 36f), 1.4f);
+            k.Text(root, "<b>C</b>", 20f, k.Primary, new Vector2(left + 18f, y - 18f), Anchor.Centre, 36f);
+            k.Text(root, "<b>Note colours</b>", 19f, k.Primary, new Vector2(left + 48f, y - 1f), Anchor.TopLeft, 220f);
+            k.Text(root, "How the falling notes look", 13f, k.Secondary, new Vector2(left + 48f, y - 22f), Anchor.TopLeft, 220f);
+
+            y -= 66f;
+            k.Glass(root, GlassStyle.Row, new Vector2(0f, y), new Vector2(inner, 40f), 1.4f);
+            k.Text(root, "Show combo", 15f, k.Primary, new Vector2(left + 14f, y), Anchor.Left, 200f);
+            k.Toggle(root, new Vector2(left + inner - 34f, y), true);
+
+            y -= 40f;
+            k.Text(root, "Note size", 13f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 200f);
+            y -= 22f;
+            k.Slider(root, new Vector2(0f, y), inner, 5, 1);
+
+            y -= 34f;
+            k.Text(root, "Colours", 13f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 200f);
+            y -= 26f;
+            Color[] swatches =
+            {
+                GlassTokens.Hex("#E8B86D"), GlassTokens.Hex("#66ADF2"), GlassTokens.Hex("#B49CF0"),
+                GlassTokens.Hex("#3DDC97"), GlassTokens.Hex("#FF6B5B"), GlassTokens.Hex("#F4F6F8"),
+            };
+            for (int i = 0; i < swatches.Length; i++)
+                k.Swatch(root, new Vector2(left + 16f + i * 44f, y), 30f, swatches[i], i == 1);
+
+            y -= 46f;
+            k.PillBar(root, new Vector2(0f, y), new Vector2(inner, 40f), new[] { "Left", "Right", "Both" }, 1);
+        }
+
+        // ------------------------------------------------------------------
+        // Plumbing
+        // ------------------------------------------------------------------
+
+        private static void Run(Action<string> body)
+        {
+            int exit = 0;
+            try
+            {
+                string output = GlassPreview.Arg("-previewOut") ?? "Logs/overhaul-preview";
+                Directory.CreateDirectory(output);
+                body(output);
+                Debug.Log($"[OverhaulPreview] wrote {Path.GetFullPath(output)}");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[OverhaulPreview] failed: {e}");
+                exit = 1;
+            }
+            if (Application.isBatchMode) EditorApplication.Exit(exit);
+        }
+
+        private static IEnumerable<string> Backdrops()
+        {
+            string arg = GlassPreview.Arg("-previewBackdrops");
+            if (string.IsNullOrEmpty(arg)) return new[] { "" };
+            return arg.Split(';');
+        }
+
+        private static string Slug(string path) =>
+            string.IsNullOrEmpty(path) ? "grey" : Path.GetFileNameWithoutExtension(path);
+
+        public enum Anchor { TopLeft, Top, TopRight, Left, Centre, Right }
+
+        /// <summary>A throwaway scene with a preview camera, and helpers that
+        /// lay glass and text out in canvas millimetres.</summary>
+        private sealed class Kit
+        {
+            public readonly GlassTokens Tokens;
+            public readonly Color Primary, Secondary;
+            private readonly Camera _cam;
+            private readonly Material _glass, _textMat;
+            private readonly TMP_FontAsset _font;
+
+            public Kit(GlassTokens tokens, Vector3 cameraPosition, float fov = 40f)
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                Tokens = tokens;
+                Primary = tokens.textPrimary;
+                Secondary = tokens.textSecondary;
+                _glass = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+                _font = GlassFont.GetOrCreate();
+                _textMat = GlassTextMaterial.GetOrCreate(_font);
+                if (StrongTextShadow && _textMat != null)
+                {
+                    // v3: a darker, wider halo under the text, so it reads
+                    // over a white wall through clearer glass.
+                    _textMat = new Material(_textMat) { hideFlags = HideFlags.HideAndDontSave };
+                    _textMat.SetColor("_UnderlayColor", new Color(0f, 0f, 0f, 0.90f));
+                    _textMat.SetFloat("_UnderlayOffsetX", 0f);
+                    _textMat.SetFloat("_UnderlayOffsetY", -0.25f);
+                    _textMat.SetFloat("_UnderlayDilate", 0.6f);
+                    _textMat.SetFloat("_UnderlaySoftness", 1f);
+                }
+
+                var camGo = new GameObject("PreviewCamera");
+                _cam = camGo.AddComponent<Camera>();
+                _cam.clearFlags = CameraClearFlags.SolidColor;
+                _cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+                _cam.fieldOfView = fov;
+                _cam.nearClipPlane = 0.05f;
+                _cam.allowHDR = false;
+                _cam.allowMSAA = true;
+                camGo.transform.position = cameraPosition;
+            }
+
+            public void LookAt(Vector3 target) => _cam.transform.LookAt(target);
+
+            /// <summary>A root in canvas millimetres at a world position (metres).</summary>
+            public Transform Root(Vector3 position, float yawDegrees = 0f, float pitchDegrees = 0f)
+            {
+                var root = new GameObject("Root").transform;
+                root.localScale = Vector3.one * Mm;
+                root.position = position;
+                root.rotation = Quaternion.Euler(pitchDegrees, yawDegrees, 0f);
+                return root;
+            }
+
+            /// <summary>One glass surface, centred at <paramref name="centre"/>
+            /// (mm), <paramref name="depth"/> mm behind the root's plane.</summary>
+            public void Glass(Transform parent, GlassStyle style, Vector2 centre, Vector2 size, float depth,
+                              Color? tint = null, bool plain = false, int order = -1, float angle = 0f,
+                              float radiusMm = -1f)
+            {
+                var go = new GameObject($"Glass_{style}");
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = new Vector3(centre.x, centre.y, depth);
+                go.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
+                var mesh = new Mesh();
+                Vector2 half = size * 0.5f * Mm;
+                GlassLayer layer = Tokens.Layer(style);
+                bool shadowed = !plain && layer.shadow > 0f;
+                GlassPanel.BuildQuad(mesh, half, Mm, shadowed ? Tokens.shadowSize : 0f, shadowed ? Tokens.shadowDrop : 0f);
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = _glass;
+                // Transparent things sort by distance, and a pill off to the
+                // side of a panel is further from the eye than the panel's
+                // centre: without an order the panel draws over it.
+                renderer.sortingOrder = order >= 0 ? order : style == GlassStyle.Panel ? 0 : style == GlassStyle.Row ? 1 : 2;
+                var block = new MaterialPropertyBlock();
+                GlassPanel.Apply(block, Tokens, style, half, tint);
+                if (plain)
+                {
+                    foreach (string p in new[] { "_BevelLight", "_BackLight", "_SheenStrength", "_FresnelStrength",
+                                                 "_ChromaStrength", "_TopGlow", "_EdgeMilk", "_RimLight", "_Glint",
+                                                 "_InnerShadow", "_ShadowStrength" })
+                        block.SetFloat(p, 0f);
+                    block.SetColor("_HairlineColor", Color.clear);
+                }
+                if (radiusMm >= 0f) block.SetFloat("_Radius", GlassShape.ClampRadius(radiusMm * Mm, half));
+                renderer.SetPropertyBlock(block);
+                if (style == GlassStyle.Panel && DebugLog)
+                {
+                    var check = new MaterialPropertyBlock();
+                    renderer.GetPropertyBlock(check);
+                    Debug.Log($"[OverhaulPreview] panel: token alpha {layer.tint.a}, block tint {check.GetColor("_Tint")}, " +
+                              $"chroma {check.GetFloat("_ChromaStrength")}, glint {check.GetFloat("_Glint")}, " +
+                              $"shader {_glass.shader.name} has _Glint: {_glass.shader.FindPropertyIndex("_Glint") >= 0}, " +
+                              $"mat chroma {_glass.GetFloat("_ChromaStrength")}");
+                }
+            }
+
+            public static bool DebugLog = false;
+            /// <summary>Set per render: the v3 variants use the stronger text halo.</summary>
+            public static bool StrongTextShadow;
+
+            public TextMeshPro Text(Transform parent, string text, float size, Color colour, Vector2 at,
+                                    Anchor anchor, float width, float wrapHeight = 0f, bool noShadow = false)
+            {
+                var go = new GameObject("Text");
+                go.transform.SetParent(parent, false);
+                var tmp = go.AddComponent<TextMeshPro>();
+                if (_font != null) tmp.font = _font;
+                if (noShadow && _font != null) tmp.fontSharedMaterial = _font.material;
+                else if (_textMat != null) tmp.fontSharedMaterial = _textMat;
+                tmp.text = text;
+                tmp.fontSize = size * 10f;   // a 3D TextMeshPro's size is in tenths of a unit
+                tmp.color = colour;
+                tmp.textWrappingMode = wrapHeight > 0f ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+                tmp.sortingOrder = 10;
+                float hgt = wrapHeight > 0f ? wrapHeight : size * 1.6f;
+                (Vector2 pivot, TextAlignmentOptions align) = anchor switch
+                {
+                    Anchor.TopLeft => (new Vector2(0f, 1f), TextAlignmentOptions.TopLeft),
+                    Anchor.Top => (new Vector2(0.5f, 1f), TextAlignmentOptions.Top),
+                    Anchor.TopRight => (new Vector2(1f, 1f), TextAlignmentOptions.TopRight),
+                    Anchor.Left => (new Vector2(0f, 0.5f), TextAlignmentOptions.MidlineLeft),
+                    Anchor.Right => (new Vector2(1f, 0.5f), TextAlignmentOptions.MidlineRight),
+                    _ => (new Vector2(0.5f, 0.5f), TextAlignmentOptions.Midline),
+                };
+                tmp.alignment = align;
+                tmp.rectTransform.pivot = pivot;
+                tmp.rectTransform.sizeDelta = new Vector2(width, hgt);
+                go.transform.localPosition = new Vector3(at.x, at.y, -0.5f);
+                return tmp;
+            }
+
+            /// <summary>An iOS-style switch: a pill track, a white knob.</summary>
+            public void Toggle(Transform parent, Vector2 centre, bool on)
+            {
+                Glass(parent, GlassStyle.Pill, centre, new Vector2(46f, 26f), 1.0f,
+                      on ? new Color(0.24f, 0.86f, 0.59f, 0.85f) : (Color?)null, order: 3);
+                Glass(parent, GlassStyle.Pill, centre + new Vector2(on ? 10f : -10f, 0f), new Vector2(22f, 22f), 0.6f,
+                      new Color(0.97f, 0.98f, 1f, 0.95f), order: 4);
+            }
+
+            /// <summary>Picture 01's dotted slider: a track, step dots, a knob.</summary>
+            public void Slider(Transform parent, Vector2 centre, float width, int steps, int value)
+            {
+                Glass(parent, GlassStyle.Pill, centre, new Vector2(width, 26f), 1.0f, order: 2);
+                float start = centre.x - width * 0.5f + 13f, pitch = (width - 26f) / (steps - 1);
+                for (int i = 0; i < steps; i++)
+                    if (i != value)
+                        Glass(parent, GlassStyle.Pill, new Vector2(start + i * pitch, centre.y), new Vector2(5f, 5f), 0.8f,
+                              new Color(1f, 1f, 1f, 0.45f), true, order: 3);
+                Glass(parent, GlassStyle.Pill, new Vector2(start + value * pitch, centre.y), new Vector2(22f, 22f), 0.6f,
+                      new Color(0.97f, 0.98f, 1f, 0.95f), order: 4);
+            }
+
+            /// <summary>A colour swatch; the picked one wears a ring.</summary>
+            public void Swatch(Transform parent, Vector2 centre, float size, Color colour, bool picked)
+            {
+                if (picked)
+                    Glass(parent, GlassStyle.Pill, centre, new Vector2(size + 8f, size + 8f), 1.2f, new Color(1f, 1f, 1f, 0.30f), order: 3);
+                colour.a = 0.95f;
+                Glass(parent, GlassStyle.Pill, centre, new Vector2(size, size), 0.8f, colour, order: 4);
+            }
+
+            /// <summary>Picture 03: pill buttons in a pill bar; the picked one
+            /// gets its own lighter pill.</summary>
+            public void PillBar(Transform parent, Vector2 centre, Vector2 size, string[] labels, int picked,
+                                float fontSize = 15f)
+            {
+                Glass(parent, GlassStyle.Pill, centre, size, 1.4f, order: 2);
+                float cell = (size.x - 8f) / labels.Length;
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    float cx = centre.x - size.x * 0.5f + 4f + cell * (i + 0.5f);
+                    if (i == picked)
+                        Glass(parent, GlassStyle.Pill, new Vector2(cx, centre.y), new Vector2(cell, size.y - 8f), 1.0f,
+                              new Color(0.92f, 0.94f, 0.97f, 0.28f), order: 3);
+                    Text(parent, i == picked ? $"<b>{labels[i]}</b>" : labels[i], fontSize,
+                         i == picked ? Primary : Secondary, new Vector2(cx, centre.y), Anchor.Centre, cell);
+                }
+            }
+
+            /// <summary>A free pill button.</summary>
+            public void Button(Transform parent, Vector2 centre, Vector2 size, string label, bool prominent = false,
+                               float fontSize = 17f, int order = 2, bool free = false)
+            {
+                if (free)
+                {
+                    // On its own, not on a panel: the panel's dense glass, or
+                    // it vanishes against a white wall.
+                    Color body = Tokens.panel.tint;
+                    if (prominent) body = new Color(0.30f, 0.32f, 0.36f, Mathf.Max(body.a, 0.80f));
+                    Glass(parent, GlassStyle.Panel, centre, size, 1.0f, body, order: 0, radiusMm: size.y * 0.5f);
+                }
+                else
+                    Glass(parent, GlassStyle.Pill, centre, size, 1.0f,
+                          prominent ? new Color(0.92f, 0.94f, 0.97f, 0.28f) : (Color?)null, order: order);
+                Text(parent, prominent ? $"<b>{label}</b>" : label, fontSize, Primary, centre, Anchor.Centre, size.x);
+            }
+
+            public void Capture(string backdrop, string output)
+            {
+                foreach (TMP_Text t in UnityEngine.Object.FindObjectsByType<TMP_Text>())
+                    t.ForceMeshUpdate();
+                GlassPreview.CaptureOver(_cam, backdrop, output);
+            }
+        }
+    }
+}
