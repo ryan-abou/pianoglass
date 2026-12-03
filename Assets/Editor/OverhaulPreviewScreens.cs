@@ -40,6 +40,8 @@ namespace PianoGlass.EditorTools
             ("07-settings-play", new Vector3(0f, 0f, -1.0f), k => Settings(k, 0)),
             ("08-settings-look", new Vector3(0f, 0f, -1.0f), k => Settings(k, 2)),
             ("09-song-panel", new Vector3(0f, 0f, -0.8f), SongPanel),
+            ("09-song-panel-app", new Vector3(0f, 0f, -0.8f), k => AppSongPanel(k, false)),
+            ("09-song-panel-playing-app", new Vector3(0f, 0f, -0.8f), k => AppSongPanel(k, true)),
             ("10-popup-unplugged", new Vector3(0f, 0f, -0.95f), Popup),
             ("11-setup-step", new Vector3(0f, 0f, -0.95f), SetupStep),
             ("13-setup-room-light", new Vector3(0f, 0f, -0.95f), SetupRoom),
@@ -452,6 +454,20 @@ namespace PianoGlass.EditorTools
 
         /// <summary>20 mm padding and 10 mm between every row; the panel is
         /// exactly as tall as its content.</summary>
+        /// <summary>The app's real song panel (SongPanelView): stopped, or
+        /// playing, where all but Pause and Restart lock.</summary>
+        private static void AppSongPanel(Kit k, bool playing)
+        {
+            RectTransform canvas = k.Canvas(new Vector3(0f, 0.02f, 0f), SongPanelView.Size);
+            var view = new SongPanelView(k.Builder, canvas);
+            view.Show(new SongPanelState
+            {
+                Title = "Twinkle, Twinkle, Little Star", Tempo = "Tempo <b>85%</b>",
+                Status = playing ? "Playing  ·  bar 5 of 16" : "Stopped  ·  bar 5 of 16",
+                Running = playing, Locked = playing, Metronome = true, CanSlower = true, CanFaster = true,
+            });
+        }
+
         private static void SongPanel(Kit k)
         {
             Transform root = k.Root(new Vector3(0f, 0.02f, 0f));
