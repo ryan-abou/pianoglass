@@ -144,11 +144,16 @@ namespace PianoGlass.UI
         /// <summary>Settings was moved: this panel takes the same spot (bottom
         /// edges level, as in <see cref="PlaceLike"/>), so the two always share
         /// one place (Ryan, 2026-11-14).</summary>
-        public void TakePlaceFrom(Transform other, float otherHeightMm)
+        public void TakePlaceFrom(Transform other, float otherHeightMm) =>
+            TakePlaceFrom(other.position, other.rotation, otherHeightMm);
+
+        /// <summary>The same, for a panel <paramref name="otherHeightMm"/> tall
+        /// centred at <paramref name="position"/>.</summary>
+        public void TakePlaceFrom(Vector3 position, Quaternion rotation, float otherHeightMm)
         {
             if (_grab == null) return;
-            Vector3 position = other.position - other.up * ((otherHeightMm - Size.y) * 0.5f * 0.001f);
-            _grab.PutAt(new Pose(position, other.rotation));
+            Vector3 up = rotation * Vector3.up;
+            _grab.PutAt(new Pose(position - up * ((otherHeightMm - Size.y) * 0.5f * 0.001f), rotation));
         }
 
         /// <summary>A loop's bars and pass, and the memory fade step, moved

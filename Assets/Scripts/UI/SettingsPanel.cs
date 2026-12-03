@@ -1,43 +1,55 @@
-using TMPro;
 using UnityEngine;
 using PianoGlass.Piano;
+using PianoGlass.Song;
+using PianoGlass.Transport;
 
 namespace PianoGlass.UI
 {
     /// <summary>
-    /// Settings (#5, S1): everything the controllers did that a song doesn't,
-    /// on Liquid Glass buttons a fingertip can poke, so the app needs no
-    /// controllers at all, except to calibrate: the controller tip is the
-    /// normal way, pressing keys (HandCalibration) the backup. Calibrate,
-    /// "looks right", the Middle C fix, a nudge pad, clear nudge and the
-    /// display mode; in development builds also passthrough, the test
-    /// checklist and recording mode (compiled out of release).
+    /// Settings (#5, S1; overhaul pictures 07-08e): three tabs a fingertip
+    /// can poke, so the app needs no controllers except to calibrate.
+    /// Play: what shows while playing, how the keys light up, metronome
+    /// volume. Keys: calibrate, "looks right", the Middle C fix, clear nudge
+    /// and the nudge pad; in development builds also passthrough, the test
+    /// checklist and recording mode (compiled out of release). Look: menu
+    /// glass, the note colours (#10, a smooth colour ring each, similar
+    /// colours allowed), presets, and putting the panels back.
     ///
     /// Opened from the song panel and shown in its place, within the same
-    /// reach. Built in code from the song picker's glass; no scene change.
+    /// reach; its top edge stays put whichever page shows. The glass is
+    /// SettingsView; built in code from the song picker's glass, no scene change.
     /// </summary>
     public sealed class SettingsPanel : MonoBehaviour
     {
         /// <summary>One poke of the nudge pad: metres, and degrees for turning.</summary>
         private const float NudgeStep = 0.002f, TurnStep = 0.2f;
 
-        private static readonly Vector2 Size = new Vector2(300f, 500f);
-        private const float BtnH = 44f, Gap = 8f;
-
         public static bool IsOpen { get; private set; }
+
+        /// <summary>On show right now.</summary>
+        public bool IsShowing => _canvas != null && _canvas.gameObject.activeSelf;
+
+        /// <summary>The glass, for the song check.</summary>
+        public SettingsView View => _view;
 
         private KeyboardCalibration _calibration;
         private CalibrationFlowController _flow;
         private PianoKeyHighlighter _highlighter;
         private OvrKeyOverlayInput _overlayInput;
+        private Metronome _metronome;
+        private CurrentSong _current;
 
         private RectTransform _canvas;
+        private SettingsView _view;
         private GrabbablePanel _grab;
-        private TextMeshProUGUI _prompt, _middleLabel, _displayLabel;
-        private GlassButton _confirm, _middle;
-        private readonly System.Collections.Generic.List<GlassButton> _nudgeButtons =
-            new System.Collections.Generic.List<GlassButton>();
+        private bool _dev;
+        private float _maxHeight;
         private string _shown;
+
+        // The colour page's colour.
+        private NoteColourSlot _slot;
+        private float _hue;
+        private int _strength = 1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Add()
@@ -53,6 +65,8 @@ namespace PianoGlass.UI
             _flow = FindAnyObjectByType<CalibrationFlowController>();
             _highlighter = FindAnyObjectByType<PianoKeyHighlighter>();
             _overlayInput = FindAnyObjectByType<OvrKeyOverlayInput>();
+            _metronome = FindAnyObjectByType<Metronome>();
+            _current = FindAnyObjectByType<CurrentSong>();
             var picker = FindAnyObjectByType<SongPicker>(FindObjectsInactive.Include);
             if (_calibration == null || picker == null)
             {
@@ -60,6 +74,9 @@ namespace PianoGlass.UI
                 enabled = false;
                 return;
             }
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            _dev = Debug.isDebugBuild;
+#endif
             Build(new GlassBuilder(picker));
             SongPanel.SettingsPressed += Open;
         }
@@ -73,104 +90,160 @@ namespace PianoGlass.UI
         {
             IsOpen = open;
             _shown = null;
+            if (open && _view != null)
+            {
+                FillPlay();
+                _view.Show(SettingsPage.Play);
+            }
             Debug.Log($"[Settings] {(open ? "open" : "closed")}");
         }
 
+        private NotePalette Palette => _current != null ? _current.Palette : NotePalette.Active;
+
         private void Build(GlassBuilder g)
         {
-            _canvas = g.Canvas(transform, "SettingsCanvas", Size);
-            Transform root = _canvas;
-            float left = -Size.x * 0.5f + 16f, w2 = (Size.x - 32f - Gap) * 0.5f, w3 = (Size.x - 32f - Gap * 2f) / 3f;
-            float c2a = -w2 * 0.5f - Gap * 0.5f, c2b = -c2a;
-            float c3a = -w3 - Gap, c3c = w3 + Gap;
-            float y = Size.y * 0.5f - 14f;
+            _maxHeight = SettingsView.MaxHeight(_dev);
+            _canvas = g.Panel(transform, "SettingsCanvas", new Vector2(SettingsView.W, _maxHeight));
+            _view = new SettingsView(g, _canvas, _dev);
 
-            g.Text(root, "Title", 22f, g.Primary, TextAlignmentOptions.TopLeft, new Vector2(left, y), 160f, true).text = "Settings";
-            g.Pill(root, "Close", new Vector2(Size.x * 0.5f - 16f - 45f, y - 16f), new Vector2(90f, 36f), "Close", Close, out _, 16f);
-            y -= 46f;
+            _view.DonePressed += Close;
+            _view.PageShown += OnPage;
 
-            _prompt = g.Text(root, "Prompt", 14f, g.Secondary, TextAlignmentOptions.TopLeft, new Vector2(left, y), Size.x - 32f);
-            _prompt.textWrappingMode = TextWrappingModes.Normal;
-            ((RectTransform)_prompt.transform).sizeDelta = new Vector2(Size.x - 32f, 40f);
-            y -= 46f + BtnH * 0.5f;
-
-            g.Pill(root, "Calibrate", new Vector2(c2a, y), new Vector2(w2, BtnH), "Calibrate",
-                   () => _calibration.Recalibrate(), out _, 14f);
-            _confirm = g.Pill(root, "LooksRight", new Vector2(c2b, y), new Vector2(w2, BtnH), "Looks right",
-                              () => _calibration.Confirm(), out _, 15f);
-            y -= BtnH + Gap;
-            _middle = g.Pill(root, "MiddleC", new Vector2(c2a, y), new Vector2(w2, BtnH), "Middle C fix",
-                             () => _calibration.ToggleCorrection(), out _middleLabel, 15f);
-            g.Pill(root, "ClearNudge", new Vector2(c2b, y), new Vector2(w2, BtnH), "Clear nudge",
-                   () => _calibration.ClearNudge(), out _, 15f);
-            y -= BtnH + Gap + 8f;
-
-            g.Text(root, "NudgeTitle", 14f, g.Secondary, TextAlignmentOptions.TopLeft,
-                   new Vector2(left, y + BtnH * 0.5f + 2f), Size.x - 32f).text = "Move the keys";
-            y -= 14f;
-            NudgeRow(g, root, y, c3a, c3c, w3, ("Left", Nudge(-1, 0, 0)), ("Nearer", Nudge(0, 0, 1)), ("Right", Nudge(1, 0, 0)));
-            y -= BtnH + Gap;
-            NudgeRow(g, root, y, c3a, c3c, w3, ("Turn left", Turn(-1)), ("Further", Nudge(0, 0, -1)), ("Turn right", Turn(1)));
-            y -= BtnH + Gap;
-            NudgeRow(g, root, y, c3a, c3c, w3, ("Down", Nudge(0, -1, 0)), ("", null), ("Up", Nudge(0, 1, 0)));
-            y -= BtnH + Gap + 8f;
-
-            g.Pill(root, "Display", new Vector2(c2a, y), new Vector2(w2, BtnH), "Display",
-                   () => { if (_highlighter != null) _highlighter.CycleDisplayMode(); _shown = null; }, out _displayLabel, 13f);
-            g.Pill(root, "ResetPanels", new Vector2(c2b, y), new Vector2(w2, BtnH), "Reset panels",
-                   GrabbablePanel.ResetAll, out _, 14f);
-            y -= BtnH + Gap;
-
-#if DEVELOPMENT_BUILD || UNITY_EDITOR
-            if (Debug.isDebugBuild)
+            // Play
+            _view.StatChanged += PlayDisplay.Set;
+            _view.DisplayChosen += i =>
             {
-                g.Pill(root, "Passthrough", new Vector2(c3a, y), new Vector2(w3, BtnH), "Passthrough",
-                       () => { if (_overlayInput != null) _overlayInput.TogglePassthrough(); }, out _, 13f);
-                g.Pill(root, "Checklist", new Vector2(0f, y), new Vector2(w3, BtnH), "Checklist",
-                       PianoGlass.DevTools.DevOverlayController.ToggleChecklistFromMenu, out _, 13f);
-                g.Pill(root, "Recording", new Vector2(c3c, y), new Vector2(w3, BtnH), "Recording",
-                       PianoGlass.DevTools.DevOverlayController.ToggleRecordingFromMenu, out _, 13f);
-            }
+                if (_highlighter != null) _highlighter.SetDisplayMode((PianoKeyHighlighter.DisplayMode)i);
+            };
+            _view.VolumeChosen += i => { if (_metronome != null) _metronome.SetVolumeStep(i); };
+
+            // Keys
+            _view.CalibratePressed += () => _calibration.Recalibrate();
+            _view.LooksRightPressed += () => _calibration.Confirm();
+            _view.MiddleCPressed += () => _calibration.ToggleCorrection();
+            _view.ClearNudgePressed += () => _calibration.ClearNudge();
+            _view.NudgePressed += Nudge;
+            _view.TurnPressed += Turn;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            _view.PassthroughPressed += () => { if (_overlayInput != null) _overlayInput.TogglePassthrough(); };
+            _view.ChecklistPressed += PianoGlass.DevTools.DevOverlayController.ToggleChecklistFromMenu;
+            _view.RecordingPressed += PianoGlass.DevTools.DevOverlayController.ToggleRecordingFromMenu;
 #endif
+
+            // Look
+            _view.RoomChosen += i => GlassTokens.ChooseRoom(i == 1 ? RoomLight.Dim : RoomLight.Bright);
+            _view.PutPanelsBackPressed += GrabbablePanel.ResetAll;
+            _view.ColourRowPressed += OpenColour;
+            _view.PresetsPressed += () => _view.Show(SettingsPage.Presets);
+            _view.PresetChosen += PickPreset;
+            _view.BackToLookPressed += () => _view.Show(SettingsPage.Look);
+            _view.HueDragged += h =>
+            {
+                _hue = h;
+                ApplyColour(false);
+            };
+            _view.HueDragEnded += () => NoteColours.Remember(Palette, NoteColours.Custom);
+            _view.StrengthChosen += s =>
+            {
+                _strength = s;
+                ApplyColour(true);
+            };
+
             // It shares the song panel's spot (Ryan, 2026-11-14): always placed
             // like it below, and moving it moves the song panel. No spot of its own.
             _grab = GrabbablePanel.Add(_canvas.gameObject, null, _calibration);
-            _grab.Released += _ => { if (SongPanel.Instance != null) SongPanel.Instance.TakePlaceFrom(_canvas, Size.y); };
+            _grab.Released += _ =>
+            {
+                if (SongPanel.Instance == null) return;
+                // Hand over where the tallest page's centre would be, so the
+                // top edge the player put it at is the one kept.
+                SongPanel.Instance.TakePlaceFrom(_canvas.position + _canvas.up * TopShift, _canvas.rotation, _maxHeight);
+            };
             PlayerPrefs.DeleteKey("panel.Settings"); // its own saved spot from before
+            _canvas.gameObject.SetActive(false);
         }
 
-        /// <summary>Short enough for a half-width button.</summary>
-        private static string ShortName(string mode) => mode switch
-        {
-            "FullOverlay" => "Full",
-            "ActiveKeysOnly" => "Active",
-            "EdgeMarkers" => "Edges",
-            _ => mode,
-        };
+        /// <summary>Metres from the tallest page's centre down to this page's:
+        /// every page hangs from the same top edge.</summary>
+        private float TopShift => (_maxHeight - _view.Height) * 0.5f * 0.001f;
 
-        private void NudgeRow(GlassBuilder g, Transform root, float y, float xa, float xc, float w,
-                              (string label, System.Action act) a, (string label, System.Action act) b,
-                              (string label, System.Action act) c)
+        private void OnPage(SettingsPage page)
         {
-            if (a.act != null) _nudgeButtons.Add(g.Pill(root, a.label, new Vector2(xa, y), new Vector2(w, BtnH), a.label, a.act, out _, 14f));
-            if (b.act != null) _nudgeButtons.Add(g.Pill(root, b.label, new Vector2(0f, y), new Vector2(w, BtnH), b.label, b.act, out _, 14f));
-            if (c.act != null) _nudgeButtons.Add(g.Pill(root, c.label, new Vector2(xc, y), new Vector2(w, BtnH), c.label, c.act, out _, 14f));
+            _shown = null;
+            switch (page)
+            {
+                case SettingsPage.Play: FillPlay(); break;
+                case SettingsPage.Look: FillLook(); break;
+                case SettingsPage.Presets: _view.FillPresets(PresetIndex()); break;
+            }
+        }
+
+        private void FillPlay()
+        {
+            var stats = new bool[4];
+            for (int i = 0; i < stats.Length; i++) stats[i] = PlayDisplay.IsOn((PlayStat)i);
+            int display = _highlighter != null ? (int)_highlighter.Mode : 0;
+            int volume = _metronome != null ? _metronome.VolumeStep : Metronome.DefaultVolumeStep;
+            _view.FillPlay(stats, display, volume);
+        }
+
+        private void FillLook()
+        {
+            string preset = NoteColours.RememberedPreset;
+            _view.FillLook(GlassTokens.Room == RoomLight.Dim ? 1 : 0, NoteColours.Read(Palette), preset);
+        }
+
+        private static int PresetIndex()
+        {
+            string name = NoteColours.RememberedPreset;
+            for (int i = 0; i < NoteColours.Presets.Length; i++)
+                if (NoteColours.Presets[i].Name == name) return i;
+            return -1;
+        }
+
+        private void PickPreset(int index)
+        {
+            NoteColours.Preset preset = NoteColours.Presets[index];
+            NoteColours.Write(Palette, preset.Colours);
+            NoteColours.Remember(Palette, preset.Name);
+            Debug.Log($"[Settings] note colours: {preset.Name}");
+            _view.Show(SettingsPage.Look);
+        }
+
+        private void OpenColour(NoteColourSlot slot)
+        {
+            _slot = slot;
+            Color c = NoteColours.Get(Palette, slot);
+            _hue = NoteColours.HueOf(c);
+            _strength = NoteColours.NearestStrength(c, NoteColours.IsDim(slot));
+            _view.Show(SettingsPage.Colour);
+            _view.FillColour(slot, _hue, _strength, c, NoteColours.Read(Palette));
+        }
+
+        /// <summary>The ring's colour onto the notes and keys straight away;
+        /// saved when the drag ends (or now, for a strength).</summary>
+        private void ApplyColour(bool save)
+        {
+            Color c = NoteColours.FromHue(_hue, _strength, NoteColours.IsDim(_slot));
+            NoteColours.Set(Palette, _slot, c);
+            _view.FillColour(_slot, _hue, _strength, c, NoteColours.Read(Palette));
+            if (save) NoteColours.Remember(Palette, NoteColours.Custom);
         }
 
         /// <summary>One step along the keys (x), up (y) or toward the player (z), saved straight away.</summary>
-        private System.Action Nudge(int x, int y, int z) => () =>
+        private void Nudge(Vector3Int step)
         {
-            _calibration.Nudge(new Vector3(x, y, z) * NudgeStep);
+            _calibration.Nudge(new Vector3(step.x, step.y, step.z) * NudgeStep);
             _calibration.Save();
             Debug.Log($"[Settings] nudge -> {_calibration.NudgeMillimetres} mm");
-        };
+        }
 
-        private System.Action Turn(int direction) => () =>
+        private void Turn(int direction)
         {
             _calibration.AdjustYaw(direction * TurnStep);
             _calibration.Save();
             Debug.Log($"[Settings] turn -> {_calibration.YawDegrees:+0.00;-0.00;0} deg");
-        };
+        }
 
         private void LateUpdate()
         {
@@ -178,31 +251,35 @@ namespace PianoGlass.UI
             if (_canvas.gameObject.activeSelf != show) _canvas.gameObject.SetActive(show);
             if (!show) return;
 
-            // In the song panel's place: same spot, same tilt. Not while it is
-            // held: that put it back every frame and it never reached the hand
-            // (2026-11-14).
+            // In the song panel's place: same spot, same tilt, the top edge
+            // where the tallest page's would be. Not while it is held: that
+            // put it back every frame and it never reached the hand (2026-11-14).
             bool held = _grab != null && _grab.Held;
-            if (!held && SongPanel.Instance != null) SongPanel.Instance.PlaceLike(_canvas, Size.y);
-            Refresh();
+            if (!held && SongPanel.Instance != null)
+            {
+                SongPanel.Instance.PlaceLike(_canvas, _maxHeight);
+                _canvas.position -= _canvas.up * TopShift;
+            }
+            if (_view.Page == SettingsPage.Keys) RefreshKeys();
         }
 
-        private void Refresh()
+        private void RefreshKeys()
         {
             bool anchored = _flow != null && _flow.Active;
             bool correcting = anchored && _flow.IsCorrecting;
             bool calibrated = _calibration.IsCalibrated;
-            string mode = _highlighter != null ? _highlighter.Mode.ToString() : "-";
-            string key = $"{_calibration.Prompt}|{_calibration.AwaitingConfirmation}|{correcting}|{calibrated}|{anchored}|{mode}";
+            bool confirm = _calibration.AwaitingConfirmation;
+            string key = $"{_calibration.Prompt}|{confirm}|{correcting}|{calibrated}|{anchored}";
             if (key == _shown) return;
             _shown = key;
-
-            _prompt.text = correcting ? "Right controller: touch the middle of Middle C's front edge with the tip, pull the trigger"
-                                      : _calibration.Prompt;
-            GlassBuilder.Set(_confirm, _calibration.AwaitingConfirmation);
-            GlassBuilder.Set(_middle, anchored && calibrated, correcting);
-            _middleLabel.text = correcting ? "Cancel fix" : "Middle C fix";
-            foreach (GlassButton b in _nudgeButtons) GlassBuilder.Set(b, calibrated);
-            _displayLabel.text = $"Display: {ShortName(mode)}";
+            _view.FillKeys(new KeysTabState
+            {
+                Text = KeysTabText.For(calibrated, confirm, correcting, _calibration.Prompt),
+                CanConfirm = confirm,
+                MiddleUsable = anchored && calibrated,
+                MiddleOn = correcting,
+                CanNudge = calibrated,
+            });
         }
     }
 }
