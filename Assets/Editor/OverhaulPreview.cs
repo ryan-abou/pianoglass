@@ -350,11 +350,11 @@ namespace PianoGlass.EditorTools
             }
 
             /// <summary>A colour swatch; the picked one wears a ring.</summary>
-            public void Swatch(Transform parent, Vector2 centre, float size, Color colour, bool picked)
+            public void Swatch(Transform parent, Vector2 centre, float size, Color colour, bool picked, bool faded = false)
             {
                 if (picked)
                     Glass(parent, GlassStyle.Pill, centre, new Vector2(size + 8f, size + 8f), 1.2f, new Color(1f, 1f, 1f, 0.30f), order: 3);
-                colour.a = 0.95f;
+                colour.a = faded ? 0.22f : 0.95f;
                 Glass(parent, GlassStyle.Pill, centre, new Vector2(size, size), 0.8f, colour, order: 4);
             }
 

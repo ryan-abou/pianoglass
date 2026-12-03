@@ -38,7 +38,10 @@ namespace PianoGlass.EditorTools
             ("06-which-hand", new Vector3(0f, 0f, -0.95f), WhichHand),
             ("06-which-hand-app", new Vector3(0f, 0f, -0.95f), k => AppSongPicker(k, true)),
             ("07-settings-play", new Vector3(0f, 0f, -1.0f), k => Settings(k, 0)),
+            ("07b-settings-keys", new Vector3(0f, 0f, -1.0f), k => Settings(k, 1)),
             ("08-settings-look", new Vector3(0f, 0f, -1.0f), k => Settings(k, 2)),
+            ("08a-settings-look-presets", new Vector3(0f, 0f, -1.0f), k => Settings(k, 2, true)),
+            ("08b-settings-look-each-colour", new Vector3(0f, 0f, -1.0f), k => Settings(k, 2, false)),
             ("09-song-panel", new Vector3(0f, 0f, -0.8f), SongPanel),
             ("09-song-panel-app", new Vector3(0f, 0f, -0.8f), k => AppSongPanel(k, false)),
             ("09-song-panel-playing-app", new Vector3(0f, 0f, -0.8f), k => AppSongPanel(k, true)),
@@ -362,14 +365,37 @@ namespace PianoGlass.EditorTools
         /// a section label 14 mm above its control, 26 mm from one control to
         /// the next label. Each tab is as tall as its content, and the panel
         /// keeps its top edge, so the tabs never move under your finger.</summary>
-        private static void Settings(Kit k, int tab)
+        /// <summary>#10's presets: left hand, right hand, correct, wrong,
+        /// missed. Every pair at least 0.31 apart (the app's rule is 0.25).
+        /// The last one is the Okabe-Ito colour-blind palette.</summary>
+        private static readonly (string Name, string[] Hex)[] Presets =
+        {
+            ("Classic", new[] { "#E8B86D", "#66ADF2", "#3DDC97", "#FF6B5B", "#5A636E" }),
+            ("Ocean", new[] { "#4FD1C5", "#8C9EFF", "#F4F6F8", "#FF6B5B", "#5A636E" }),
+            ("Sunset", new[] { "#FFB35C", "#E57BC4", "#3DDC97", "#FF4D4D", "#5A636E" }),
+            ("Forest", new[] { "#E9C46A", "#7FB7A8", "#F4F6F8", "#FF6B5B", "#5A636E" }),
+            ("Colour-blind safe", new[] { "#F0E442", "#56B4E9", "#F4F6F8", "#D55E00", "#5A636E" }),
+        };
+
+        /// <summary>Settings, with one spacing rule everywhere: 20 mm padding,
+        /// a section label 14 mm above its control, 26 mm from one control to
+        /// the next label. Each tab is as tall as its content, and the panel
+        /// keeps its top edge, so the tabs never move under your finger.
+        /// Look comes as the approved picture (presets null), #10's presets
+        /// (true) or one colour per row with clashes faded (false).</summary>
+        private static void Settings(Kit k, int tab, bool? presets = null)
         {
             const float w = 340f, pad = 20f, left = -w * 0.5f + pad, inner = w - pad * 2f, right = w * 0.5f - pad;
-            const float labelGap = 14f, sectionGap = 26f, rowH = 44f;
+            const float labelGap = 14f, sectionGap = 26f, rowH = 44f, section = sectionGap + labelGap;
             // Heights from the top: header 98 (title, Done, tabs), then the tab's sections.
-            float h = tab == 0
-                ? 98f + (sectionGap + labelGap + rowH * 4f) + (sectionGap + labelGap + 40f) + (sectionGap + labelGap + 26f) + pad
-                : 98f + (sectionGap + labelGap + 40f) * 2f + (sectionGap + labelGap + rowH * 5f) + pad;
+            float h = 98f + pad + (tab switch
+            {
+                0 => section + rowH * 4f + section + 40f + section + 26f,
+                1 => section + 40f + 10f + 40f + 8f + 40f + section + 40f * 3f + 8f * 2f + section + 40f,
+                _ => presets == null
+                    ? (section + 40f) * 2f + section + rowH * 5f
+                    : section + 40f + section + rowH * 5f + (presets == true ? 22f : 0f) + section + 40f,
+            });
             const float topEdge = 0.27f;   // metres: the same for every tab
             Transform root = k.Root(new Vector3(0f, topEdge - h * 0.5f * Mm, 0f));
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
@@ -386,12 +412,15 @@ namespace PianoGlass.EditorTools
                 y -= labelGap;
             }
             // A grouped list: dividers start where the text starts and run to the edge.
-            void Group(int rows, Action<int, float> row)
+            void Group(int rows, Action<int, float> row, int lit = -1)
             {
                 float gTop = y, gh = rowH * rows;
                 k.Glass(root, GlassStyle.Row, new Vector2(0f, gTop - gh * 0.5f), new Vector2(inner, gh), 1.4f);
                 for (int i = 0; i < rows; i++)
                 {
+                    if (i == lit)
+                        k.Glass(root, GlassStyle.Pill, new Vector2(0f, gTop - rowH * (i + 0.5f)), new Vector2(inner - 8f, rowH - 8f),
+                                1.2f, LitSoft, order: 2);
                     row(i, gTop - rowH * (i + 0.5f));
                     if (i > 0)
                         k.Glass(root, GlassStyle.Pill, new Vector2((left + 14f + right) * 0.5f, gTop - rowH * i),
@@ -399,10 +428,20 @@ namespace PianoGlass.EditorTools
                 }
                 y -= gh;
             }
-            void Bar(string[] labels, int picked)
+            void Bar(string[] labels, int picked, float font = 14f)
             {
-                k.PillBar(root, new Vector2(0f, y - 20f), new Vector2(inner, 40f), labels, picked, 14f);
+                k.PillBar(root, new Vector2(0f, y - 20f), new Vector2(inner, 40f), labels, picked, font);
                 y -= 40f;
+            }
+            // Buttons side by side, as wide as the card together, 10 mm apart.
+            void Buttons(float rowHeight, float font, params (string label, bool lit)[] buttons)
+            {
+                float bw = (inner - 10f * (buttons.Length - 1)) / buttons.Length;
+                for (int i = 0; i < buttons.Length; i++)
+                    if (buttons[i].label != null)
+                        k.Button(root, new Vector2(left + bw * 0.5f + i * (bw + 10f), y - rowHeight * 0.5f),
+                                 new Vector2(bw, rowHeight), buttons[i].label, buttons[i].lit, font);
+                y -= rowHeight;
             }
 
             if (tab == 0)
@@ -415,12 +454,36 @@ namespace PianoGlass.EditorTools
                     k.Text(root, rows[i].name, 15f, k.Primary, new Vector2(left + 14f, ry), Anchor.Left, 200f);
                     k.Toggle(root, new Vector2(right - 14f - 23f, ry), rows[i].on);
                 });
+                // The four display modes the app has had since F11.
                 Label("Keys light up");
-                Bar(new[] { "All", "Next notes", "Edges" }, 0);
+                Bar(new[] { "All", "Faint", "Next notes", "Edges" }, 0, 13f);
                 Label("Metronome volume");
                 k.Slider(root, new Vector2(0f, y - 13f), inner, 5, 3);
             }
-            else
+            else if (tab == 1)
+            {
+                // What the old panel had, grouped: where the keys stand, the
+                // two ways to fix them, then the nudge pad laid out like the
+                // piano seen from the bench (Further is away from you).
+                Label("Calibration");
+                k.Text(root, "The keys are placed. If they look off, nudge them or press Calibrate.", 13.5f, k.Primary,
+                       new Vector2(left + 2f, y + 2f), Anchor.TopLeft, inner - 4f, 40f);
+                y -= 40f + 10f;
+                Buttons(40f, 14.5f, ("Calibrate", true), ("Looks right", false));
+                y -= 8f;
+                Buttons(40f, 14.5f, ("Middle C fix", false), ("Clear nudge", false));
+
+                Label("Move the keys  ·  2 mm a press");
+                Buttons(40f, 14f, ("Turn left", false), ("Further", false), ("Turn right", false));
+                y -= 8f;
+                Buttons(40f, 14f, ("Left", false), (null, false), ("Right", false));
+                y -= 8f;
+                Buttons(40f, 14f, ("Down", false), ("Nearer", false), ("Up", false));
+
+                Label("Testing  ·  development builds only");
+                Buttons(40f, 13.5f, ("Passthrough", false), ("Checklist", false), ("Recording", false));
+            }
+            else if (presets == null)
             {
                 // Dim or Bright (decided 2026-12-02); "Auto" joins after P5.
                 Label("Menu glass");
@@ -446,14 +509,68 @@ namespace PianoGlass.EditorTools
                                  rows[i].options[j], j == rows[i].picked);
                 });
             }
+            else
+            {
+                Label("Menu glass");
+                Bar(new[] { "Bright room", "Dim room" }, GlassTokens.Room == RoomLight.Dim ? 1 : 0);
+                Label("Note colours");
+                const float sw = 18f, sp = 25f;
+                if (presets == true)
+                {
+                    // A: pick a whole set; every set is checked to keep its colours apart.
+                    Group(Presets.Length, (i, ry) =>
+                    {
+                        k.Text(root, i == 0 ? "<b>Classic</b>" : Presets[i].Name, 14.5f, k.Primary,
+                               new Vector2(left + 14f, ry), Anchor.Left, 160f);
+                        float last = right - 14f - sw * 0.5f;
+                        for (int j = 0; j < 5; j++)
+                            k.Swatch(root, new Vector2(last - (4 - j) * sp, ry), sw, GlassTokens.Hex(Presets[i].Hex[j]), false);
+                    }, lit: 0);
+                    y -= 8f;
+                    // The dots' order, under the list.
+                    k.Text(root, "Left  ·  Right  ·  Correct  ·  Wrong  ·  Missed", 11.5f, k.Secondary,
+                           new Vector2(right - 14f + 4f, y - 7f), Anchor.Right, 260f);
+                    y -= 14f;
+                }
+                else
+                {
+                    // B: one colour per row, as approved; a colour another row
+                    // already uses (or too close to it) fades and can't be picked.
+                    (string name, Color[] options, int picked)[] rows =
+                    {
+                        ("Left hand", new[] { Sand, Coral, Lavender, Mint, Blue }, 0),
+                        ("Right hand", new[] { Blue, Lavender, Mint, Sand, Coral }, 0),
+                        ("Correct", new[] { Mint, Blue, GlassTokens.Hex("#F4F6F8"), Sand, Lavender }, 0),
+                        ("Wrong", new[] { Coral, GlassTokens.Hex("#FF9F43"), Lavender, Sand, Blue }, 0),
+                        ("Missed", new[] { Slate, GlassTokens.Hex("#4A4F57"), Lavender, Coral, Blue }, 0),
+                    };
+                    Group(rows.Length, (i, ry) =>
+                    {
+                        k.Text(root, rows[i].name, 14.5f, k.Primary, new Vector2(left + 14f, ry), Anchor.Left, 120f);
+                        float last = right - 14f - 22f * 0.5f;
+                        for (int j = 0; j < rows[i].options.Length; j++)
+                        {
+                            Color c = rows[i].options[j];
+                            bool taken = false;
+                            for (int r = 0; r < rows.Length; r++)
+                                if (r != i && j != rows[i].picked &&
+                                    PianoGlass.Song.NotePalette.Distance(c, rows[r].options[rows[r].picked]) < 0.25f)
+                                    taken = true;
+                            k.Swatch(root, new Vector2(last - (rows[i].options.Length - 1 - j) * 33f, ry), 22f, c,
+                                     j == rows[i].picked, taken);
+                        }
+                    });
+                }
+                // Moved here from the old panel: where the panels sit is part of the look.
+                Label("Panels");
+                Buttons(40f, 14.5f, ("Put panels back", false));
+            }
         }
 
         // ------------------------------------------------------------------
         // The song panel, with picture 04's grab bar
         // ------------------------------------------------------------------
 
-        /// <summary>20 mm padding and 10 mm between every row; the panel is
-        /// exactly as tall as its content.</summary>
         /// <summary>The app's real song panel (SongPanelView): stopped, or
         /// playing, where all but Pause and Restart lock.</summary>
         private static void AppSongPanel(Kit k, bool playing)
@@ -468,6 +585,8 @@ namespace PianoGlass.EditorTools
             });
         }
 
+        /// <summary>20 mm padding and 10 mm between every row; the panel is
+        /// exactly as tall as its content.</summary>
         private static void SongPanel(Kit k)
         {
             Transform root = k.Root(new Vector3(0f, 0.02f, 0f));
