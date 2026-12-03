@@ -45,6 +45,11 @@ namespace PianoGlass.EditorTools
             ("08c-settings-look-colour-rows", new Vector3(0f, -0.03f, -1.2f), LookColourRows),
             ("08d-colour-dots", new Vector3(0f, 0f, -1.0f), k => ColourPage(k, false)),
             ("08e-colour-ring", new Vector3(0f, 0f, -1.0f), k => ColourPage(k, true)),
+            ("07-settings-play-app", new Vector3(0f, 0f, -1.0f), k => AppSettings(k, SettingsPage.Play)),
+            ("07b-settings-keys-app", new Vector3(0f, 0f, -1.0f), k => AppSettings(k, SettingsPage.Keys)),
+            ("08c-settings-look-app", new Vector3(0f, -0.03f, -1.2f), k => AppSettings(k, SettingsPage.Look)),
+            ("08e-colour-ring-app", new Vector3(0f, 0f, -1.0f), k => AppSettings(k, SettingsPage.Colour)),
+            ("08f-presets-app", new Vector3(0f, 0f, -1.0f), k => AppSettings(k, SettingsPage.Presets)),
             ("09-song-panel", new Vector3(0f, 0f, -0.8f), SongPanel),
             ("09-song-panel-app", new Vector3(0f, 0f, -0.8f), k => AppSongPanel(k, false)),
             ("09-song-panel-playing-app", new Vector3(0f, 0f, -0.8f), k => AppSongPanel(k, true)),
@@ -712,6 +717,23 @@ namespace PianoGlass.EditorTools
             k.Text(root, "Strength", 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 200f);
             y -= labelGap;
             k.PillBar(root, new Vector2(0f, y - 20f), new Vector2(inner, 40f), new[] { "Soft", "Normal", "Bold" }, strength, 14f);
+        }
+
+        /// <summary>The app's real Settings (SettingsView), one page, filled
+        /// as in the approved pictures; its top edge where theirs is.</summary>
+        private static void AppSettings(Kit k, SettingsPage page)
+        {
+            float h = SettingsView.PageHeight(page, true);
+            RectTransform canvas = k.Canvas(new Vector3(0f, 0.27f - h * 0.5f * Mm, 0f), new Vector2(SettingsView.W, h));
+            var view = new SettingsView(k.Builder, canvas, true);
+            Color[] classic = PianoGlass.Song.NoteColours.Presets[0].Colours;
+            view.Show(page);
+            view.FillPlay(new[] { true, true, false, false }, 0, 3);
+            view.FillKeys(new KeysTabState { Text = KeysTabText.Placed, MiddleUsable = true, CanNudge = true });
+            view.FillLook(GlassTokens.Room == RoomLight.Dim ? 1 : 0, classic, "Classic");
+            view.FillPresets(0);
+            Color picked = PianoGlass.Song.NoteColours.FromHue(40f, 1, false);
+            view.FillColour(PianoGlass.Song.NoteColourSlot.LeftHand, 40f, 1, picked, classic);
         }
 
         // ------------------------------------------------------------------
