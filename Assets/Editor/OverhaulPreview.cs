@@ -394,8 +394,35 @@ namespace PianoGlass.EditorTools
                 Text(parent, prominent ? $"<b>{label}</b>" : label, fontSize, Primary, centre, Anchor.Centre, size.x);
             }
 
+            /// <summary>The app's own glass parts, for building a real screen's
+            /// view here: the picture is then the shipping code, not a copy.</summary>
+            public GlassBuilder Builder => new GlassBuilder((_font, _textMat, _glass, Tokens));
+
+            /// <summary>A world-space canvas like the app's panels (1 unit = 1 mm),
+            /// with panel glass exactly its size, at a world position (metres).</summary>
+            public RectTransform Canvas(Vector3 position, Vector2 size)
+            {
+                var go = new GameObject("Canvas", typeof(RectTransform));
+                var canvas = go.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                canvas.worldCamera = _cam;
+                var rt = (RectTransform)go.transform;
+                rt.sizeDelta = size;
+                rt.position = position;
+                rt.localScale = Vector3.one * Mm;
+                var glass = go.AddComponent<GlassPanel>();
+                glass.Init(_glass, Tokens, GlassStyle.Panel, Vector2.zero, 0.002f);
+                glass.SetSortingOrder(GlassLayout.SortingOrder(GlassStyle.Panel));
+                return rt;
+            }
+
             public void Capture(string backdrop, string output)
             {
+                // Real screens: glass is built in LateUpdate in the app, which
+                // edit mode never runs, and canvases draw their text on demand.
+                foreach (GlassPanel g in UnityEngine.Object.FindObjectsByType<GlassPanel>())
+                    if (g.isActiveAndEnabled) g.RebuildNow();
+                UnityEngine.Canvas.ForceUpdateCanvases();
                 foreach (TMP_Text t in UnityEngine.Object.FindObjectsByType<TMP_Text>())
                     t.ForceMeshUpdate();
                 GlassPreview.CaptureOver(_cam, backdrop, output);

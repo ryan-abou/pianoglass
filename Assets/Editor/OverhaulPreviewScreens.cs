@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using PianoGlass.Song;
 using PianoGlass.UI;
 using UnityEditor;
 using UnityEngine;
@@ -32,7 +34,9 @@ namespace PianoGlass.EditorTools
             ("03-results-card", new Vector3(0f, 0f, -0.95f), k => Results(k, true)),
             ("04-results-more-info", new Vector3(0.0f, 0f, -1.25f), ResultsWithDetails),
             ("05-song-picker", new Vector3(0f, 0f, -0.95f), SongList),
+            ("05-song-picker-app", new Vector3(0f, 0f, -0.95f), k => AppSongPicker(k, false)),
             ("06-which-hand", new Vector3(0f, 0f, -0.95f), WhichHand),
+            ("06-which-hand-app", new Vector3(0f, 0f, -0.95f), k => AppSongPicker(k, true)),
             ("07-settings-play", new Vector3(0f, 0f, -1.0f), k => Settings(k, 0)),
             ("08-settings-look", new Vector3(0f, 0f, -1.0f), k => Settings(k, 2)),
             ("09-song-panel", new Vector3(0f, 0f, -0.8f), SongPanel),
@@ -302,6 +306,23 @@ namespace PianoGlass.EditorTools
                 k.Text(root, "best", 11.5f, k.Secondary, new Vector2(-left - 16f, y - 12f), Anchor.Right, 80f);
             }
             k.Text(root, "4 songs", 13f, k.Secondary, new Vector2(0f, -h * 0.5f + 26f), Anchor.Centre, 200f);
+        }
+
+        /// <summary>The app's real song list (SongPickerView), with the
+        /// approved picture's sample songs: what the headset will show.</summary>
+        private static void AppSongPicker(Kit k, bool hands)
+        {
+            RectTransform canvas = k.Canvas(new Vector3(0f, 0.02f, 0f), new Vector2(SongPickerView.ListW, 300f));
+            var view = new SongPickerView(k.Builder, canvas);
+            var items = new List<SongListItem>
+            {
+                new SongListItem { Title = "Twinkle, Twinkle, Little Star", Detail = "Traditional  ·  1:05  ·  easy", Best = "92%", IsCurrent = true },
+                new SongListItem { Title = "Ode to Joy", Detail = "Beethoven  ·  1:20  ·  easy", Best = "78%" },
+                new SongListItem { Title = "Minuet in G", Detail = "Petzold  ·  1:45  ·  medium", Best = "–" },
+                new SongListItem { Title = "Canon in D", Detail = "From your Songs folder  ·  3:10", Best = "–", Yours = true },
+            };
+            view.ShowList(items, items.Count, 0, 1, items.Count);
+            if (hands) view.ShowHandStep("Twinkle, Twinkle, Little Star", PracticeHand.Right, Sand, Blue);
         }
 
         /// <summary>The hand step after a song, in picture 20's style: one
