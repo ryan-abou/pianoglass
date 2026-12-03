@@ -19,7 +19,7 @@ namespace PianoGlass.Piano
     {
         /// <summary>Metres in front of the eyes: inside arm's reach would be
         /// tiring to read, and nearer than the keys would cover them.</summary>
-        private const float Distance = 0.9f;
+        public const float Distance = 0.9f;
         /// <summary>A little below the line of sight, where reading is easiest.</summary>
         private const float Below = 0.06f;
         /// <summary>How fast it catches up with the gaze, per second: quick
@@ -35,7 +35,12 @@ namespace PianoGlass.Piano
         /// <summary>Built hidden. Null if the scene has no song picker.</summary>
         /// <param name="size">Canvas millimetres; square makes a circle (the
         /// resume countdown, round 13). The banner's size if left out.</param>
-        public static RecenterPromptView Create(SongPicker styleSource, string text, Vector2? size = null)
+        /// <param name="bare">No glass and no words: the caller draws its own
+        /// (the resume countdown's CountdownView); it only glides.</param>
+        /// <param name="scale">Canvas millimetres to metres times this: a
+        /// layout drawn for nearer than <see cref="Distance"/> looks the same size.</param>
+        public static RecenterPromptView Create(SongPicker styleSource, string text, Vector2? size = null,
+                                                bool bare = false, float scale = 1f)
         {
             if (styleSource == null) return null;
             (TMP_FontAsset font, Material textMaterial, Material glassMaterial, GlassTokens tokens) = styleSource.Style;
@@ -46,8 +51,9 @@ namespace PianoGlass.Piano
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 50; // over the other glass when they overlap
-            go.transform.localScale = Vector3.one * 0.001f;
+            go.transform.localScale = Vector3.one * 0.001f * scale;
             ((RectTransform)go.transform).sizeDelta = size ?? Size;
+            if (bare) return go.AddComponent<RecenterPromptView>();
 
             var glass = go.AddComponent<GlassPanel>();
             glass.Init(glassMaterial, tokens, GlassStyle.Pill, new Vector2(0.01f, 0.01f), 0.002f);
