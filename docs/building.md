@@ -70,6 +70,19 @@ release, raise both: the version name (0.1.0, 0.2.0 for new features, 0.1.1
 for fixes only, 1.0.0 for the version judges see) and the version code by 1.
 The headset refuses to install a lower version code over a higher one.
 
+The plan from 2026-12-02 (tag each release `v` plus the version name):
+
+| Version | What |
+|---|---|
+| 0.1.0 | everything through Batch J, the first GitHub release |
+| 0.2.0 | the visual overhaul |
+| 0.2.x | fixes after the overhaul, if any |
+| 0.3.0 | study mode: the study build, frozen from P1 to P5 |
+| 1.0.0 | after the sessions and the final fix pass, the version judges see |
+
+Test rounds and development builds don't get a new number. Only a build someone
+else installs does.
+
 ## The in-headset test checklist (development builds)
 
 Every post-build test checklist is also a file the headset shows on a Liquid Glass
