@@ -386,9 +386,84 @@ namespace PianoGlass.EditorTools
             _picker.Close();
             yield return null;
 
+            // 6b. Settings: a note colour from the ring, then a preset back.
+            yield return SettingsColours();
+            if (_failed != null) yield break;
+
             // 7. Stop and play again.
             SessionState.SetInt(StageKey, 2);
             EditorApplication.ExitPlaymode();
+        }
+
+        /// <summary>Presses the pressable button called <paramref name="name"/>, as a pointer would.</summary>
+        private static bool PressNamed(string name)
+        {
+            foreach (GlassButton b in GlassButton.All)
+            {
+                if (b.name != name || !b.IsPressable) continue;
+                b.Press();
+                return true;
+            }
+            return false;
+        }
+
+        private IEnumerator SettingsColours()
+        {
+            const string step = "6b settings";
+            var settings = UnityEngine.Object.FindAnyObjectByType<SettingsPanel>();
+            if (!Check(settings != null, step, "no settings panel")) yield break;
+            // The editor's own saved colours, put back afterwards.
+            string savedColours = PlayerPrefs.GetString(NoteColours.PrefKey, null);
+            string savedPreset = PlayerPrefs.GetString(NoteColours.PresetKey, null);
+            NotePalette palette = _current.Palette;
+            try
+            {
+                settings.Open();
+                yield return WaitFor(() => settings.IsShowing, step, "settings to show");
+                if (_failed != null) yield break;
+                SettingsView view = settings.View;
+
+                if (!Check(PressNamed("Look"), step, "no Look tab")) yield break;
+                yield return null;
+                if (!Check(PressNamed("Left hand"), step, "no Left hand row")) yield break;
+                yield return null;
+                if (!Check(view.Page == SettingsPage.Colour, step, $"on {view.Page}, not the colour ring")) yield break;
+
+                // Drag round to blue and let go, as a pointer does.
+                view.RingButton.DragTo(view.RingPoint(150f));
+                yield return null;
+                view.RingButton.DragTo(view.RingPoint(210f));
+                view.RingButton.EndDrag();
+                yield return null;
+                float hue = NoteColours.HueOf(palette.leftHand);
+                if (!Check(Mathf.Abs(hue - 210f) < 2f, step, $"left hand is at {hue:0} degrees, not 210")) yield break;
+                if (!Check(NotePalette.Active == palette, step, "the notes read another palette")) yield break;
+                if (!Check(PlayerPrefs.GetString(NoteColours.PresetKey, "") == NoteColours.Custom, step, "not saved as Custom"))
+                    yield break;
+
+                if (!Check(PressNamed("BackToLook"), step, "no back button")) yield break;
+                yield return null;
+                if (!Check(PressNamed("Presets"), step, "no presets row")) yield break;
+                yield return null;
+                if (!Check(view.Page == SettingsPage.Presets, step, $"on {view.Page}, not presets")) yield break;
+                if (!Check(PressNamed("Classic"), step, "no Classic row")) yield break;
+                yield return null;
+                if (!Check(palette.leftHand == NotePalette.DefaultLeftHand && view.Page == SettingsPage.Look, step,
+                           "Classic didn't bring the colours back")) yield break;
+
+                if (!Check(PressNamed("Done"), step, "no Done")) yield break;
+                yield return null;
+                if (!Check(!settings.IsShowing, step, "settings stayed open")) yield break;
+                Ok("6b settings: left hand dragged to blue and saved, Classic put it back");
+            }
+            finally
+            {
+                if (savedColours != null) PlayerPrefs.SetString(NoteColours.PrefKey, savedColours);
+                else PlayerPrefs.DeleteKey(NoteColours.PrefKey);
+                if (savedPreset != null) PlayerPrefs.SetString(NoteColours.PresetKey, savedPreset);
+                else PlayerPrefs.DeleteKey(NoteColours.PresetKey);
+                PlayerPrefs.Save();
+            }
         }
 
         private IEnumerator PlayFirstNotes(string step, int count)
