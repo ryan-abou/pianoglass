@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
 using PianoGlass.Midi;
 using PianoGlass.Piano;
@@ -15,9 +14,10 @@ namespace PianoGlass.UI
     ///
     ///   setting up       the next step, problems, and the keys' numbers
     ///                    (key width, span, nudge, turn) in plain words
-    ///   playing          the score like a game: points, accuracy, the
-    ///                    perfect/great/good/miss/wrong counts, the last hit,
-    ///                    and a wrong note's name for a few seconds
+    ///   playing          the score like a game, as cells (overhaul pictures
+    ///                    01 and 02): accuracy and combo, and score and the
+    ///                    last hit's word if Settings' Play tab turns them
+    ///                    on; under them a wrong note's name for a few seconds
     ///   no piano         that there is no score (#44)
     ///
     /// It replaces the old status panel for players: release builds switch
@@ -29,11 +29,11 @@ namespace PianoGlass.UI
     /// wall, or wherever it was last put (GrabbablePanel), and moves in
     /// front of the player only once at launch before the keys are placed,
     /// and once when they start a calibration, so the steps are readable.
-    /// Built in code from the song picker's glass; no scene change.
+    /// The glass is StatusStripView. Built in code from the song picker's
+    /// glass; no scene change.
     /// </summary>
     public sealed class StatusStrip : MonoBehaviour
     {
-        private const float Width = 470f, FontSize = 16f, PadX = 18f, PadY = 12f;
         /// <summary>Above the keys and behind them, metres: the bottom edge
         /// sits just over the 0.5 m note wall.</summary>
         private const float Above = 0.56f, Behind = 0.05f;
@@ -51,7 +51,7 @@ namespace PianoGlass.UI
         private PracticeLoop _loop;
 
         private RectTransform _canvas;
-        private TextMeshProUGUI _text;
+        private StatusStripView _view;
         private GrabbablePanel _grab;
         private PianoKeyLayout _placedFor;
         private bool _everPlaced, _wasCalibrating;
@@ -64,6 +64,7 @@ namespace PianoGlass.UI
         private float _nudgeUntil;
 
         private readonly List<string> _lines = new List<string>();
+        private List<StripCell> _cells = new List<StripCell>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Add() => new GameObject(nameof(StatusStrip)).AddComponent<StatusStrip>();
@@ -114,36 +115,33 @@ namespace PianoGlass.UI
 
         private void Build(GlassBuilder g)
         {
-            _canvas = g.Canvas(transform, "StatusStripCanvas", new Vector2(Width, 60f));
+            _canvas = g.Panel(transform, "StatusStripCanvas", new Vector2(StatusStripView.MinW, StatusStripView.RowH));
             _canvas.pivot = new Vector2(0.5f, 0f); // grows upward, away from the keys
-            _text = g.Text(_canvas, "Text", FontSize, g.Primary, TextAlignmentOptions.TopLeft, Vector2.zero, Width);
-            var rt = (RectTransform)_text.transform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.offsetMin = new Vector2(PadX, PadY);
-            rt.offsetMax = new Vector2(-PadX, -PadY);
-            _text.textWrappingMode = TextWrappingModes.Normal;
-            _text.overflowMode = TextOverflowModes.Overflow;
-            _text.richText = true;
+            _view = new StatusStripView(g, _canvas);
+            PlayDisplay.Changed += Redraw;
             _grab = GrabbablePanel.Add(_canvas.gameObject, "StatusStrip", _calibration, PlaceOnKeys);
         }
+
+        private void OnDestroy() => PlayDisplay.Changed -= Redraw;
+
+        /// <summary>A Play tab switch changed: draw again next frame.</summary>
+        private void Redraw() => _shown = null;
 
         private void LateUpdate()
         {
             Compose();
-            bool show = _lines.Count > 0 && ResultsCard.StatusShown && !LaunchResync.WaitingForRecenter;
+            bool show = (_lines.Count > 0 || _cells.Count > 0) && ResultsCard.StatusShown && !LaunchResync.WaitingForRecenter;
             if (_canvas.gameObject.activeSelf != show) _canvas.gameObject.SetActive(show);
             Place();
             if (!show) return;
 
             string text = string.Join("\n", _lines);
-            if (text == _shown) return;
-            _shown = text;
-            _text.text = text;
-            float inner = Width - PadX * 2f;
-            float height = _text.GetPreferredValues(text, inner, 0f).y + PadY * 2f;
-            _canvas.sizeDelta = new Vector2(Width, Mathf.Ceil(height / 10f) * 10f);
+            var key = new System.Text.StringBuilder(text);
+            foreach (StripCell c in _cells) key.Append('|').Append(c.Value).Append('|').Append(c.Label);
+            string shown = key.ToString();
+            if (shown == _shown) return;
+            _shown = shown;
+            _view.Show(_cells, text);
         }
 
         // ------------------------------------------------------------------
@@ -153,6 +151,7 @@ namespace PianoGlass.UI
         private void Compose()
         {
             _lines.Clear();
+            _cells.Clear();
             bool setup = AddSetup();
             if (ShowKeys(setup)) AddKeys();
             if (!setup) AddScore();
@@ -232,18 +231,23 @@ namespace PianoGlass.UI
             bool running = state == SongTransport.State.Playing || state == SongTransport.State.CountingIn;
             if (!running && s.JudgedCount + s.WrongNotes.Count == 0) return;
 
-            _lines.AddRange(StatusStripText.Score(new StripScore
+            // No piano, no score (#44): its own line says so.
+            if (!SongTransport.NoPiano)
             {
-                PitchOnly = s.PitchOnly,
-                Score = s.Score,
-                Accuracy = s.Accuracy,
-                Perfect = s.Perfect, Great = s.Great, Good = s.Good, Miss = s.Miss, Correct = s.Correct,
-                Wrong = s.WrongPitchCount + s.ExtraCount,
-            }));
-
-            JudgementResult r = s.LastResult;
-            if (r != null && !s.PitchOnly)
-                _lines.Add(StatusStripText.LastHit(r.rating, MidiInput.NoteName(r.pitch), r.pressed, r.errorMs));
+                JudgementResult r = s.LastResult;
+                _cells = StatusStripText.Cells(new StripPlay
+                {
+                    Accuracy = s.Accuracy,
+                    Combo = s.Combo,
+                    Score = s.Score,
+                    PitchOnly = s.PitchOnly,
+                    Rating = r?.rating,
+                    Note = r != null ? MidiInput.NoteName(r.pitch) : null,
+                    Pressed = r != null && r.pressed,
+                    ErrorMs = r != null ? r.errorMs : 0.0,
+                }, PlayDisplay.IsOn(PlayStat.Accuracy), PlayDisplay.IsOn(PlayStat.Combo), PlayDisplay.IsOn(PlayStat.Score),
+                   PlayDisplay.IsOn(PlayStat.HitWords));
+            }
 
             WrongNote w = s.LastWrongNote;
             if (w != _lastWrong)
