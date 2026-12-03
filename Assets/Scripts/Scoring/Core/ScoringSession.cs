@@ -88,6 +88,17 @@ namespace PianoGlass.Scoring
         // Wait mode only. Presses there can share a song time, the clock being
         // held, so its streak is counted as they come rather than sorted after.
         private int _run, _bestRun;
+        // The live combo (overhaul, 2026-12-02): hits since the latest miss
+        // or wrong key, by when they happened, as StreakCalculator counts
+        // the best one. A miss is judged after its window closes, so it can
+        // come in after later hits: it then recounts from its own time.
+        private int _combo;
+        private double _lastBreak = double.NegativeInfinity;
+
+        /// <summary>The run of hit notes going on right now: no miss and no
+        /// wrong or extra key since its first. Ends where the results card's
+        /// best streak would count it.</summary>
+        public int Combo => PitchOnly ? _run : _combo;
         /// <summary>Wait mode: the awaited chord's pitches pressed since the
         /// last chord was played. Each still has to be held when the last comes.</summary>
         private readonly HashSet<int> _down = new HashSet<int>();
@@ -220,6 +231,7 @@ namespace PianoGlass.Scoring
             }
             wrong.hand = wrong.expectedNoteIndex >= 0 ? HandOf(wrong.expectedNoteIndex) : "";
             _wrong.Add(wrong);
+            Break(wrong.pressTime);
             LastWrongNote = wrong;
             WrongNotePlayed?.Invoke(wrong);
         }
@@ -257,6 +269,7 @@ namespace PianoGlass.Scoring
                     _run = 0;
                     tooEarly.hand = HandOf(first);
                     _wrong.Add(tooEarly);
+                    Break(tooEarly.pressTime);
                     LastWrongNote = tooEarly;
                     WrongNotePlayed?.Invoke(tooEarly);
                     return;
@@ -292,6 +305,7 @@ namespace PianoGlass.Scoring
             _run = 0;
             wrong.hand = wrong.expectedNoteIndex >= 0 ? HandOf(wrong.expectedNoteIndex) : "";
             _wrong.Add(wrong);
+            Break(wrong.pressTime);
             LastWrongNote = wrong;
             WrongNotePlayed?.Invoke(wrong);
         }
@@ -374,8 +388,22 @@ namespace PianoGlass.Scoring
                 default:                Miss++;    break;
             }
             if (PitchOnly && ++_run > _bestRun) _bestRun = _run;
+            double at = r.pressed ? r.pressTime : r.expectedTime;
+            if (!r.IsHit) Break(at);
+            else if (at > _lastBreak) _combo++;
             LastResult = r;
             Judged?.Invoke(r);
+        }
+
+        /// <summary>A miss or wrong key at <paramref name="time"/>: the combo
+        /// is the hits after the latest such moment.</summary>
+        private void Break(double time)
+        {
+            if (time <= _lastBreak) return;
+            _lastBreak = time;
+            _combo = 0;
+            foreach (JudgementResult r in _results)
+                if (r.IsHit && (r.pressed ? r.pressTime : r.expectedTime) > time) _combo++;
         }
 
         // ------------------------------------------------------------------
