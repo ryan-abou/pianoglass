@@ -138,7 +138,9 @@ namespace PianoGlass.UI
         {
             if (_glass == null) return;
             Color c = _fill;
-            if (_hovered) c = new Color(Mathf.Lerp(c.r, 1f, 0.15f), Mathf.Lerp(c.g, 1f, 0.15f),
+            // A drag control (the colour ring) has an invisible glass square
+            // round it: lit on hover, it would show as a pale box.
+            if (_hovered && !Draggable) c = new Color(Mathf.Lerp(c.r, 1f, 0.15f), Mathf.Lerp(c.g, 1f, 0.15f),
                                         Mathf.Lerp(c.b, 1f, 0.15f), Mathf.Clamp01(c.a + HoverLift));
             _glass.SetTint(c);
         }
