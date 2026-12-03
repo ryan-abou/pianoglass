@@ -23,6 +23,10 @@ namespace PianoGlass.UI
         private readonly Dictionary<GlassButton, PokeDetector>[] _detectors =
             { new Dictionary<GlassButton, PokeDetector>(), new Dictionary<GlassButton, PokeDetector>() };
         private readonly GlassButton[] _hovered = new GlassButton[2];
+        /// <summary>The drag control each fingertip is touching (the colour ring).</summary>
+        private readonly GlassButton[] _dragging = new GlassButton[2];
+        /// <summary>A fingertip this close in front (mm), or pushed in, is touching.</summary>
+        private const float TouchMm = 6f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Add()
@@ -84,6 +88,16 @@ namespace PianoGlass.UI
                 }
             }
 
+            // A drag control follows the fingertip while it touches: slide
+            // round the ring instead of tapping.
+            GlassButton drag = best != null && best.Draggable && bestDepth <= TouchMm ? best : null;
+            if (_dragging[h] != null && _dragging[h] != drag) EndDrag(h);
+            if (drag != null)
+            {
+                _dragging[h] = drag;
+                drag.DragTo(tip);
+            }
+
             bool hover = false;
             if (best != null)
             {
@@ -100,8 +114,16 @@ namespace PianoGlass.UI
 
         private readonly List<GlassButton> _gone = new List<GlassButton>();
 
+        private void EndDrag(int h)
+        {
+            GlassButton d = _dragging[h];
+            _dragging[h] = null;
+            if (d != null) d.EndDrag();
+        }
+
         private void Forget(int h)
         {
+            EndDrag(h);
             _detectors[h].Clear();
             SetHover(h, null);
         }

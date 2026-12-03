@@ -29,6 +29,8 @@ namespace PianoGlass.UI
         public static bool OwnsTrigger { get; private set; }
 
         private GlassButton _hovered;
+        /// <summary>A drag control the trigger is holding (the colour ring).</summary>
+        private GlassButton _dragging;
 
         private static bool _hasRay, _trigger, _triggerDown, _onButton;
         private static Ray _ray;
@@ -76,7 +78,7 @@ namespace PianoGlass.UI
                 if (hit != null) hit.SetHovered(true);
                 _hovered = hit;
             }
-            OwnsTrigger = hit != null || PanelGrabber.ControllerOnPanel;
+            OwnsTrigger = hit != null || _dragging != null || PanelGrabber.ControllerOnPanel;
             _hasRay = ray.direction != Vector3.zero;
             _ray = ray;
             _onButton = hit != null;
@@ -96,12 +98,31 @@ namespace PianoGlass.UI
             }
 
             if (hit != null && OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.RTouch))
+            {
                 hit.Press();
+                if (hit.Draggable) _dragging = hit;
+            }
+
+            // A drag follows the ray while the trigger stays held, even off the control.
+            if (_dragging != null)
+            {
+                if (_trigger && _dragging.IsPressable && _dragging.TryPlane(ray, out Vector3 point)) _dragging.DragTo(point);
+                else if (!_trigger || !_dragging.IsPressable) StopDrag();
+            }
+        }
+
+        private void StopDrag()
+        {
+            if (_dragging == null) return;
+            GlassButton d = _dragging;
+            _dragging = null;
+            d.EndDrag();
         }
 
         private void OnDisable()
         {
             OwnsTrigger = false;
+            StopDrag();
             _hasRay = _trigger = _triggerDown = _onButton = false;
             if (_hovered != null) _hovered.SetHovered(false);
             _hovered = null;

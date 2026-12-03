@@ -36,6 +36,28 @@ namespace PianoGlass.UI
 
         public Button Button => _button;
 
+        /// <summary>Set for a control you drag (the colour ring): each frame
+        /// a pointer holds it, the world point it is at. Pointers call
+        /// <see cref="DragTo"/> while held and <see cref="EndDrag"/> on letting go.</summary>
+        public System.Action<Vector3> Dragged;
+        public System.Action DragEnded;
+        public bool Draggable => Dragged != null;
+
+        public void DragTo(Vector3 world) => Dragged?.Invoke(world);
+        public void EndDrag() => DragEnded?.Invoke();
+
+        /// <summary>Where a ray crosses this button's plane, even off its
+        /// rect: a drag keeps going when the pointer slips past the edge.</summary>
+        public bool TryPlane(Ray ray, out Vector3 point)
+        {
+            var rect = (RectTransform)transform;
+            var plane = new Plane(rect.forward, rect.position);
+            point = default;
+            if (!plane.Raycast(ray, out float d) || d <= 0f) return false;
+            point = ray.GetPoint(d);
+            return true;
+        }
+
         /// <summary>On a panel that is always up (the song panel): it doesn't
         /// switch the controller ray on by itself being pressable, or the ray
         /// would never go away. The ray still shows when it points at it.</summary>
@@ -94,7 +116,8 @@ namespace PianoGlass.UI
         /// <summary>The pointer pressed it.</summary>
         public void Press()
         {
-            ShowPress();
+            // Something you drag doesn't sink in: it would move under the pointer.
+            if (!Draggable) ShowPress();
             _button.onClick.Invoke();
         }
 
