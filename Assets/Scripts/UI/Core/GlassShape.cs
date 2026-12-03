@@ -23,9 +23,15 @@ namespace PianoGlass.UI
             return new Vector2(Mathf.Max(0f, x), Mathf.Max(0f, y));
         }
 
-        /// <summary>Half size of the quad that draws it: the glass plus EdgeMargin.</summary>
-        public static Vector2 QuadHalfMetres(Vector2 glassHalf) =>
-            new Vector2(glassHalf.x + EdgeMargin, glassHalf.y + EdgeMargin);
+        /// <summary>Half size of the quad that draws it: the glass plus
+        /// EdgeMargin, plus room for a soft shadow <paramref name="shadowMetres"/>
+        /// wide and dropped <paramref name="shadowDropMetres"/> (it reaches
+        /// further below than above, so the drop is added on every side).</summary>
+        public static Vector2 QuadHalfMetres(Vector2 glassHalf, float shadowMetres = 0f, float shadowDropMetres = 0f)
+        {
+            float extra = EdgeMargin + (shadowMetres > 0f ? shadowMetres + Mathf.Max(0f, shadowDropMetres) : 0f);
+            return new Vector2(glassHalf.x + extra, glassHalf.y + extra);
+        }
 
         /// <summary>A corner radius that fits: 0 to the smaller half size.
         /// A radius bigger than that would turn the panel into a pill with

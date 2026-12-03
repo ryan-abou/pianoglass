@@ -62,6 +62,14 @@ namespace PianoGlass.UI
         private static readonly int RadiusId = Shader.PropertyToID("_Radius");
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
         private static readonly int EdgeGlowId = Shader.PropertyToID("_EdgeGlow");
+        private static readonly int EdgeMilkId = Shader.PropertyToID("_EdgeMilk");
+        private static readonly int RimLightId = Shader.PropertyToID("_RimLight");
+        private static readonly int GlintId = Shader.PropertyToID("_Glint");
+        private static readonly int GlintPowerId = Shader.PropertyToID("_GlintPower");
+        private static readonly int InnerShadowId = Shader.PropertyToID("_InnerShadow");
+        private static readonly int ShadowStrengthId = Shader.PropertyToID("_ShadowStrength");
+        private static readonly int ShadowSizeId = Shader.PropertyToID("_ShadowSize");
+        private static readonly int ShadowOffsetId = Shader.PropertyToID("_ShadowOffset");
         private Vector4 _edgeGlow;
 
         public GlassTokens Tokens => tokens;
@@ -215,7 +223,9 @@ namespace PianoGlass.UI
 
             rect.yMin -= _bottomExtension;
             Vector2 half = GlassShape.HalfSizeMetres(rect.size, metresPerUnit, paddingMetres);
-            BuildQuad(_mesh, half, metresPerUnit);
+            GlassTokens t = tokens != null ? tokens : Defaults;
+            bool shadowed = !_plain && t.Layer(style).shadow > 0f;
+            BuildQuad(_mesh, half, metresPerUnit, shadowed ? t.shadowSize : 0f, shadowed ? t.shadowDrop : 0f);
 
             // +z is away from the viewer on a Canvas, so "behind" is +z.
             _quad.localPosition = new Vector3(rect.center.x, rect.center.y, depthBehindMetres / metresPerUnit);
@@ -234,6 +244,11 @@ namespace PianoGlass.UI
                 _block.SetFloat(FresnelId, 0f);
                 _block.SetFloat(ChromaId, 0f);
                 _block.SetFloat(TopGlowId, 0f);
+                _block.SetFloat(EdgeMilkId, 0f);
+                _block.SetFloat(RimLightId, 0f);
+                _block.SetFloat(GlintId, 0f);
+                _block.SetFloat(InnerShadowId, 0f);
+                _block.SetFloat(ShadowStrengthId, 0f);
                 // Chart bars keep a small radius; a plain pill stays a pill.
                 if (style == GlassStyle.Row) _block.SetFloat(RadiusId, GlassShape.ClampRadius(0.002f, half));
             }
@@ -242,10 +257,12 @@ namespace PianoGlass.UI
 
         /// <summary>The quad for glass of half size <paramref name="half"/>
         /// (metres): vertices in local units (metres / metresPerUnit), uv0 in
-        /// metres from the centre, which is what the shader's SDF works in.</summary>
-        public static void BuildQuad(Mesh mesh, Vector2 half, float metresPerUnit)
+        /// metres from the centre, which is what the shader's SDF works in.
+        /// A shadowed layer passes its shadow's reach so the quad holds it.</summary>
+        public static void BuildQuad(Mesh mesh, Vector2 half, float metresPerUnit,
+                                     float shadowMetres = 0f, float shadowDropMetres = 0f)
         {
-            Vector2 quad = GlassShape.QuadHalfMetres(half);
+            Vector2 quad = GlassShape.QuadHalfMetres(half, shadowMetres, shadowDropMetres);
             Vector2 u = quad / metresPerUnit;
             mesh.Clear();
             mesh.vertices = new[]
@@ -287,6 +304,14 @@ namespace PianoGlass.UI
             // The rainbow fringe belongs to the big surfaces; small ones
             // would turn it into noise.
             block.SetFloat(ChromaId, style == GlassStyle.Panel ? t.chromaStrength : t.chromaStrength * 0.4f);
+            block.SetFloat(EdgeMilkId, layer.edgeMilk);
+            block.SetFloat(RimLightId, layer.rimLight);
+            block.SetFloat(GlintId, layer.glint);
+            block.SetFloat(GlintPowerId, t.glintPower);
+            block.SetFloat(InnerShadowId, layer.innerShadow);
+            block.SetFloat(ShadowStrengthId, layer.shadow);
+            block.SetFloat(ShadowSizeId, t.shadowSize);
+            block.SetFloat(ShadowOffsetId, t.shadowDrop);
             block.SetVector(HalfSizeId, new Vector4(half.x, half.y, 0f, 0f));
             block.SetFloat(RadiusId, GlassShape.RadiusFor(style, layer.cornerRadius, half));
         }

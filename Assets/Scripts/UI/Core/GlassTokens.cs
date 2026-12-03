@@ -24,6 +24,18 @@ namespace PianoGlass.UI
         public float bevelWidth;
         [Range(0f, 2f)] public float bevelLight;
         [Range(0f, 0.3f)] public float topGlow;
+
+        [Header("Thick glass (v3)")]
+        [Tooltip("How much cloudier the thick edge is than the clear middle.")]
+        [Range(0f, 0.6f)] public float edgeMilk;
+        [Tooltip("The bright rim all the way round the edge.")]
+        [Range(0f, 1.5f)] public float rimLight;
+        [Tooltip("The sharp highlight where the curved edge faces the light.")]
+        [Range(0f, 2f)] public float glint;
+        [Tooltip("The thin dark line just inside the rim, away from the light.")]
+        [Range(0f, 0.6f)] public float innerShadow;
+        [Tooltip("The soft shadow outside the shape, darkening the room. 0 for none.")]
+        [Range(0f, 0.6f)] public float shadow;
     }
 
     /// <summary>
@@ -69,6 +81,13 @@ namespace PianoGlass.UI
         [Range(0f, 2f)] public float parallax = 0.8f;
         [Tooltip("The opposite edge's inner reflection, as a fraction of the lit edge.")]
         [Range(0f, 1f)] public float backLight = 0.35f;
+
+        [Tooltip("How tight the glint is: higher keeps it nearer the corner facing the light.")]
+        [Range(1f, 16f)] public float glintPower = 6f;
+        [Tooltip("How far the soft shadow reaches, metres.")]
+        public float shadowSize = 0.012f;
+        [Tooltip("How far below the shape the shadow is dropped, metres.")]
+        public float shadowDrop = 0.004f;
 
         [Header("Hairline")]
         public Color hairlineColor = new Color(1f, 1f, 1f, 0.55f);

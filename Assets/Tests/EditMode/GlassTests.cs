@@ -36,6 +36,37 @@ namespace PianoGlass.Tests.EditMode
         }
 
         [Test]
+        public void QuadGrowsToHoldTheShadow()
+        {
+            // A 14 mm shadow dropped 5 mm: the quad reaches 21 mm past the glass.
+            Vector2 quad = GlassShape.QuadHalfMetres(new Vector2(0.3f, 0.2f), 0.014f, 0.005f);
+            Assert.AreEqual(0.3f + GlassShape.EdgeMargin + 0.019f, quad.x, 1e-6f);
+            Assert.AreEqual(0.2f + GlassShape.EdgeMargin + 0.019f, quad.y, 1e-6f);
+        }
+
+        [Test]
+        public void NoShadowMeansNoExtraQuad()
+        {
+            // The drop alone grows nothing: without a shadow there is nothing to hold.
+            Vector2 quad = GlassShape.QuadHalfMetres(new Vector2(0.3f, 0.2f), 0f, 0.005f);
+            Assert.AreEqual(0.3f + GlassShape.EdgeMargin, quad.x, 1e-6f);
+        }
+
+        [Test]
+        public void ThickGlassIsOffByDefault()
+        {
+            // New token fields start at 0, so the shipped glass looks the
+            // same until the overhaul values are chosen.
+            GlassTokens t = NewTokens();
+            foreach (GlassStyle s in new[] { GlassStyle.Panel, GlassStyle.Row, GlassStyle.Pill })
+            {
+                GlassLayer l = t.Layer(s);
+                Assert.AreEqual(0f, l.edgeMilk + l.rimLight + l.glint + l.innerShadow + l.shadow, 1e-6f, s.ToString());
+            }
+            Object.DestroyImmediate(t);
+        }
+
+        [Test]
         public void RadiusClampedToTheShorterHalf()
         {
             Assert.AreEqual(0.05f, GlassShape.ClampRadius(0.2f, new Vector2(0.3f, 0.05f)), 1e-6f);
