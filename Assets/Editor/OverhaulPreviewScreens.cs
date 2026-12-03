@@ -33,7 +33,7 @@ namespace PianoGlass.EditorTools
             ("04-results-more-info", new Vector3(0.0f, 0f, -1.25f), ResultsWithDetails),
             ("05-song-picker", new Vector3(0f, 0f, -0.95f), SongList),
             ("06-which-hand", new Vector3(0f, 0f, -0.95f), WhichHand),
-            ("07-settings-play", new Vector3(0f, 0f, -0.95f), k => Settings(k, 0)),
+            ("07-settings-play", new Vector3(0f, 0f, -1.0f), k => Settings(k, 0)),
             ("08-settings-look", new Vector3(0f, 0f, -1.0f), k => Settings(k, 2)),
             ("09-song-panel", new Vector3(0f, 0f, -0.8f), SongPanel),
             ("10-popup-unplugged", new Vector3(0f, 0f, -0.95f), Popup),
@@ -81,7 +81,9 @@ namespace PianoGlass.EditorTools
             {
                 float cx = -w * 0.5f + 8f + cell * (i + 0.5f);
                 bool word = allOn && i == 3;
-                k.Text(root, $"<b>{values[i]}</b>", word ? 20f : 28f, k.Primary, new Vector2(cx, word ? 9f : 7f), Anchor.Centre, cell);
+                // Every value sits on one baseline, whatever its size.
+                k.Text(root, $"<b>{values[i]}</b>", word ? 20f : 28f, k.Primary,
+                       new Vector2(cx, k.OnBaseline(-2f, word ? 20f : 28f)), Anchor.Centre, cell);
                 k.Text(root, labels[i], 11.5f, k.Secondary, new Vector2(cx, -17f), Anchor.Centre, cell);
                 if (i > 0)
                     k.Glass(root, GlassStyle.Pill, new Vector2(cx - cell * 0.5f, 0f), new Vector2(1f, 34f), 1f,
@@ -89,14 +91,15 @@ namespace PianoGlass.EditorTools
             }
         }
 
-        /// <summary>The 3-2-1 before a paused song carries on.</summary>
+        /// <summary>The 3-2-1 before a paused song carries on. The digit and
+        /// its dots are one group, centred in the circle.</summary>
         private static void Countdown(Kit k)
         {
             Transform root = k.Root(new Vector3(0f, -0.02f, 0f));
             k.Glass(root, GlassStyle.Pill, Vector2.zero, new Vector2(96f, 96f), 2f, order: 0);
-            k.Text(root, "<b>2</b>", 52f, k.Primary, new Vector2(0f, 3f), Anchor.Centre, 96f);
+            k.Text(root, "<b>2</b>", 52f, k.Primary, new Vector2(0f, 8f), Anchor.Centre, 96f);
             for (int i = 0; i < 3; i++)
-                k.Glass(root, GlassStyle.Pill, new Vector2(-14f + i * 14f, -30f), new Vector2(7f, 7f), 1f,
+                k.Glass(root, GlassStyle.Pill, new Vector2(-14f + i * 14f, -24f), new Vector2(7f, 7f), 1f,
                         i < 1 ? new Color(1f, 1f, 1f, 0.9f) : new Color(1f, 1f, 1f, 0.30f), true, order: 3);
             k.Text(root, "Get ready", 14f, k.Secondary, new Vector2(0f, -66f), Anchor.Centre, 160f);
         }
@@ -110,48 +113,59 @@ namespace PianoGlass.EditorTools
         /// <summary>The main card, top to bottom as decided: title and the
         /// attempt line with the New best chip; grade tile and big accuracy
         /// with each hand as plain numbers; wrong · missed · best combo; the
-        /// suggestion with its Loop button; Retry, Songs, More info.</summary>
+        /// suggestion with its Loop button; Retry, Songs, More info.
+        /// Spacing: 24 mm padding, 14 mm between blocks; the buttons below
+        /// are exactly as wide as the card.</summary>
         private static void Results(Kit k, bool petals, float x = 0f)
         {
             Transform root = k.Root(new Vector3(x, 0.03f, 0f));
             if (petals) Petals(k, root);
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(CardW, CardH), 2f);
-            const float left = -CardW * 0.5f + 24f, inner = CardW - 48f;
+            const float pad = 24f, left = -CardW * 0.5f + pad, inner = CardW - pad * 2f, right = CardW * 0.5f - pad;
+            const float top = CardH * 0.5f, gap = 14f;
 
-            k.Text(root, "<b>Twinkle, Twinkle, Little Star</b>", 21f, k.Primary, new Vector2(left, 143f), Anchor.TopLeft, 320f);
-            k.Text(root, "Both hands  ·  Tempo 85%  ·  Attempt 4", 13.5f, k.Secondary, new Vector2(left, 115f), Anchor.TopLeft, 320f);
-            k.Glass(root, GlassStyle.Pill, new Vector2(CardW * 0.5f - 24f - 50f, 124f), new Vector2(100f, 30f), 1f,
+            k.Text(root, "<b>Twinkle, Twinkle, Little Star</b>", 21f, k.Primary, new Vector2(left, top - 22f), Anchor.TopLeft, 320f);
+            k.Text(root, "Both hands  ·  Tempo 85%  ·  Attempt 4", 13.5f, k.Secondary, new Vector2(left, top - 50f), Anchor.TopLeft, 320f);
+            // The chip is centred on the title's line.
+            float chipY = top - 22f - 21f * 0.8f;
+            k.Glass(root, GlassStyle.Pill, new Vector2(right - 50f, chipY), new Vector2(100f, 30f), 1f,
                     new Color(0.98f, 0.86f, 0.55f, 0.30f));
-            k.Text(root, "<b>★ New best</b>", 14f, k.Primary, new Vector2(CardW * 0.5f - 24f - 50f, 124f), Anchor.Centre, 100f);
+            k.Text(root, "<b>★ New best</b>", 14f, k.Primary, new Vector2(right - 50f, chipY), Anchor.Centre, 100f);
 
-            k.Glass(root, GlassStyle.Row, new Vector2(left + 42f, 46f), new Vector2(84f, 84f), 1.4f);
-            k.Text(root, "<b>A</b>", 50f, k.Primary, new Vector2(left + 42f, 49f), Anchor.Centre, 84f);
-            k.Text(root, "<b>92%</b>", 64f, k.Primary, new Vector2(left + 104f, 96f), Anchor.TopLeft, 220f);
+            // Hero: the tile, and the number block centred on it.
+            const float tile = 84f;
+            float heroY = top - 84f - tile * 0.5f;
+            k.Glass(root, GlassStyle.Row, new Vector2(left + tile * 0.5f, heroY), new Vector2(tile, tile), 1.4f);
+            k.Text(root, "<b>A</b>", 50f, k.Primary, new Vector2(left + tile * 0.5f, heroY), Anchor.Centre, tile);
+            k.Text(root, "<b>92%</b>", 64f, k.Primary, new Vector2(left + tile + 18f, heroY + 12f), Anchor.Left, 220f);
             k.Text(root, "<color=#E8B86D>left</color> 82%   ·   <color=#66ADF2>right</color> 91%", 15f, k.Secondary,
-                   new Vector2(left + 106f, 18f), Anchor.Left, 260f);
+                   new Vector2(left + tile + 21f, heroY - 27f), Anchor.Left, 260f);
 
-            float rowY = -44f;
-            k.Glass(root, GlassStyle.Row, new Vector2(0f, rowY), new Vector2(inner, 58f), 1.4f);
+            const float statH = 58f, sugH = 50f;
+            float rowY = heroY - tile * 0.5f - gap - statH * 0.5f;
+            k.Glass(root, GlassStyle.Row, new Vector2(0f, rowY), new Vector2(inner, statH), 1.4f);
             string[] v = { "2", "4", "21" }, l = { "wrong notes", "missed notes", "best combo" };
             for (int i = 0; i < 3; i++)
             {
-                float cx = -inner * 0.5f + inner / 3f * (i + 0.5f);
+                float cx = left + inner / 3f * (i + 0.5f);
                 k.Text(root, $"<b>{v[i]}</b>", 21f, k.Primary, new Vector2(cx, rowY + 9f), Anchor.Centre, 130f);
-                k.Text(root, l[i], 12f, k.Secondary, new Vector2(cx, rowY - 14f), Anchor.Centre, 130f);
+                k.Text(root, l[i], 12f, k.Secondary, new Vector2(cx, rowY - 13f), Anchor.Centre, 130f);
                 if (i > 0)
                     k.Glass(root, GlassStyle.Pill, new Vector2(cx - inner / 6f, rowY), new Vector2(1f, 34f), 1f,
                             new Color(1f, 1f, 1f, 0.22f), true, order: 3);
             }
 
-            float sugY = -112f;
-            k.Glass(root, GlassStyle.Row, new Vector2(0f, sugY), new Vector2(inner, 50f), 1.4f);
+            float sugY = rowY - statH * 0.5f - gap - sugH * 0.5f;
+            k.Glass(root, GlassStyle.Row, new Vector2(0f, sugY), new Vector2(inner, sugH), 1.4f);
             k.Text(root, "Bars 9–12 tripped you up most", 15f, k.Primary, new Vector2(left + 14f, sugY), Anchor.Left, 260f);
-            k.Button(root, new Vector2(CardW * 0.5f - 24f - 66f, sugY), new Vector2(120f, 34f), "Loop bars 9–12", true, 13.5f, 3);
+            // The button is inset from the row's end as much as from its top.
+            const float loopH = 34f, loopW = 120f, inset = (sugH - loopH) * 0.5f;
+            k.Button(root, new Vector2(right - inset - loopW * 0.5f, sugY), new Vector2(loopW, loopH), "Loop bars 9–12", true, 13.5f, 3);
 
-            float by = -CardH * 0.5f - 40f;
-            k.Button(root, new Vector2(-150f, by), new Vector2(140f, 46f), "Retry", true, free: true);
-            k.Button(root, new Vector2(0f, by), new Vector2(140f, 46f), "Songs", free: true);
-            k.Button(root, new Vector2(150f, by), new Vector2(140f, 46f), "More info", free: true);
+            float bw = (CardW - 2f * 10f) / 3f, by = -top - gap - 23f;
+            k.Button(root, new Vector2(-(bw + 10f), by), new Vector2(bw, 46f), "Retry", true, free: true);
+            k.Button(root, new Vector2(0f, by), new Vector2(bw, 46f), "Songs", free: true);
+            k.Button(root, new Vector2(bw + 10f, by), new Vector2(bw, 46f), "More info", free: true);
         }
 
         /// <summary>Picture 22's feel with a few shapes, not hundreds: soft
@@ -176,17 +190,19 @@ namespace PianoGlass.EditorTools
 
         /// <summary>The card with More info open beside it: bar pills with
         /// their % (tap to loop), the note counts, the timing spread with its
-        /// average, and recent attempts.</summary>
+        /// average, and recent attempts. Its top lines up with the card's and
+        /// its bottom with the buttons under the card.</summary>
         private static void ResultsWithDetails(Kit k)
         {
             Results(k, false, -0.21f);
-            Transform root = k.Root(new Vector3(0.235f, 0.03f + (CardH - 420f) * 0.5f * Mm, 0f));
-            const float w = 360f, h = 420f, left = -w * 0.5f + 22f, inner = w - 44f;
+            const float h = CardH + 14f + 46f, w = 360f, pad = 22f, left = -w * 0.5f + pad, inner = w - pad * 2f;
+            Transform root = k.Root(new Vector3(0.235f, 0.03f + (CardH * 0.5f - h * 0.5f) * Mm, 0f));
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
-            k.Text(root, "<b>More info</b>", 20f, k.Primary, new Vector2(left, h * 0.5f - 20f), Anchor.TopLeft, 200f);
-            k.Text(root, "48 notes", 13f, k.Secondary, new Vector2(-left, h * 0.5f - 24f), Anchor.TopRight, 120f);
+            float top = h * 0.5f;
+            k.Text(root, "<b>More info</b>", 20f, k.Primary, new Vector2(left, top - 22f), Anchor.TopLeft, 200f);
+            k.Text(root, "48 notes", 13f, k.Secondary, new Vector2(-left, top - 22f - 14f), Anchor.Right, 120f);
 
-            float y = h * 0.5f - 64f;
+            float y = top - 66f;
             k.Text(root, "Bars  ·  tap to loop them", 12.5f, k.Secondary, new Vector2(left, y), Anchor.Left, 300f);
             float[] bars = { 98, 95, 62, 90, 96, 93, 80, 98 };
             float pitch = inner / bars.Length;
@@ -196,20 +212,20 @@ namespace PianoGlass.EditorTools
                 Color c = Ramp(bars[i]);
                 c.a = 0.80f;
                 if (i == 2)
-                    k.Glass(root, GlassStyle.Pill, new Vector2(cx, y - 30f), new Vector2(pitch - 2f, 32f), 1.2f,
+                    k.Glass(root, GlassStyle.Pill, new Vector2(cx, y - 28f), new Vector2(pitch - 2f, 32f), 1.2f,
                             new Color(1f, 1f, 1f, 0.35f), order: 3);
-                k.Glass(root, GlassStyle.Pill, new Vector2(cx, y - 30f), new Vector2(pitch - 8f, 24f), 1f, c, order: 4);
-                k.Text(root, $"<b>{i + 1}</b>", 12f, new Color(0.08f, 0.09f, 0.11f), new Vector2(cx, y - 30f), Anchor.Centre, pitch, noShadow: true);
-                k.Text(root, $"{bars[i]:0}%", 11f, i == 2 ? k.Primary : k.Secondary, new Vector2(cx, y - 54f), Anchor.Centre, pitch);
+                k.Glass(root, GlassStyle.Pill, new Vector2(cx, y - 28f), new Vector2(pitch - 8f, 24f), 1f, c, order: 4);
+                k.Text(root, $"<b>{i + 1}</b>", 12f, new Color(0.08f, 0.09f, 0.11f), new Vector2(cx, y - 28f), Anchor.Centre, pitch, noShadow: true);
+                k.Text(root, $"{bars[i]:0}%", 11f, i == 2 ? k.Primary : k.Secondary, new Vector2(cx, y - 52f), Anchor.Centre, pitch);
             }
 
-            y -= 100f;
+            y -= 96f;
             k.Glass(root, GlassStyle.Row, new Vector2(0f, y), new Vector2(inner, 56f), 1.4f);
             string[] names = { "Perfect", "Great", "Good", "Miss" };
             string[] counts = { "36", "8", "2", "2" };
             for (int i = 0; i < 4; i++)
             {
-                float cx = -inner * 0.5f + inner / 4f * (i + 0.5f);
+                float cx = left + inner / 4f * (i + 0.5f);
                 k.Text(root, $"<b>{counts[i]}</b>", 19f, k.Primary, new Vector2(cx, y + 9f), Anchor.Centre, 80f);
                 k.Text(root, names[i], 12f, k.Secondary, new Vector2(cx, y - 13f), Anchor.Centre, 80f);
                 if (i > 0)
@@ -217,30 +233,34 @@ namespace PianoGlass.EditorTools
                             new Color(1f, 1f, 1f, 0.22f), true, order: 3);
             }
 
+            // Both charts start and end exactly at the content edges.
             y -= 52f;
             k.Text(root, "Timing", 12.5f, k.Secondary, new Vector2(left, y), Anchor.Left, 150f);
             k.Text(root, "avg <b>37 ms late</b>", 13f, k.Primary, new Vector2(-left, y), Anchor.Right, 180f);
             float[] spread = { 0, 1, 1, 2, 3, 4, 7, 10, 11, 5, 2 };
-            float bw = inner / spread.Length, baseY = y - 78f;
+            const float barGap = 6f;
+            float bw = (inner + barGap) / spread.Length, baseY = y - 70f;
             for (int i = 0; i < spread.Length; i++)
             {
-                float hh = Mathf.Max(3f, spread[i] / 11f * 54f);
-                k.Glass(root, GlassStyle.Row, new Vector2(left + bw * (i + 0.5f), baseY + hh * 0.5f), new Vector2(bw - 6f, hh), 1f,
+                float hh = Mathf.Max(3f, spread[i] / 11f * 50f);
+                k.Glass(root, GlassStyle.Row, new Vector2(left + bw * i + (bw - barGap) * 0.5f, baseY + hh * 0.5f),
+                        new Vector2(bw - barGap, hh), 1f,
                         new Color(0.92f, 0.94f, 0.97f, i == 5 ? 0.75f : 0.42f), true, order: 3, radiusMm: 2f);
             }
             k.Text(root, "early", 11f, k.Secondary, new Vector2(left, baseY - 10f), Anchor.Left, 60f);
-            k.Text(root, "on time", 11f, k.Secondary, new Vector2(left + bw * 5.5f, baseY - 10f), Anchor.Centre, 60f);
+            k.Text(root, "on time", 11f, k.Secondary, new Vector2(left + bw * 5f + (bw - barGap) * 0.5f, baseY - 10f), Anchor.Centre, 60f);
             k.Text(root, "late", 11f, k.Secondary, new Vector2(-left, baseY - 10f), Anchor.Right, 60f);
 
-            y = baseY - 36f;
+            y = baseY - 34f;
             k.Text(root, "Recent attempts", 12.5f, k.Secondary, new Vector2(left, y), Anchor.Left, 200f);
             float[] recent = { 62, 66, 71, 78, 80, 86, 92 };
-            float rp = inner / recent.Length, rBase = y - 62f;
+            const float recentGap = 14f;
+            float rp = (inner + recentGap) / recent.Length, rBase = -top + pad;
             for (int i = 0; i < recent.Length; i++)
             {
-                float hh = (recent[i] - 50f) / 50f * 44f;
-                float cx = left + rp * (i + 0.5f);
-                k.Glass(root, GlassStyle.Row, new Vector2(cx, rBase + hh * 0.5f), new Vector2(rp - 14f, hh), 1f,
+                float hh = (recent[i] - 50f) / 50f * 34f;
+                float cx = left + rp * i + (rp - recentGap) * 0.5f;
+                k.Glass(root, GlassStyle.Row, new Vector2(cx, rBase + hh * 0.5f), new Vector2(rp - recentGap, hh), 1f,
                         new Color(0.92f, 0.94f, 0.97f, i == recent.Length - 1 ? 0.80f : 0.38f), true, order: 3, radiusMm: 3f);
                 k.Text(root, $"{recent[i]:0}", 10.5f, i == recent.Length - 1 ? k.Primary : k.Secondary,
                        new Vector2(cx, rBase + hh + 8f), Anchor.Centre, rp);
@@ -286,74 +306,106 @@ namespace PianoGlass.EditorTools
         }
 
         /// <summary>The hand step after a song, in picture 20's style: one
-        /// question, big picture choices, step dots, Back.</summary>
+        /// question, big picture choices, step dots, Back. Same size and
+        /// padding as the setup steps; the tiles span the content width and
+        /// Back lines up with their left edge.</summary>
         private static void WhichHand(Kit k)
         {
             Transform root = k.Root(new Vector3(0f, 0.02f, 0f));
-            const float w = 520f, h = 420f, left = -w * 0.5f + 22f;
+            const float w = StepW, h = StepH, left = -w * 0.5f + StepPad, inner = w - StepPad * 2f;
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
             StepDots(k, root, new Vector2(0f, h * 0.5f - 28f), 2, 1);
             k.Text(root, "<b>Which hand?</b>", 26f, k.Primary, new Vector2(0f, h * 0.5f - 66f), Anchor.Centre, 400f);
             k.Text(root, "Twinkle, Twinkle, Little Star", 15f, k.Secondary, new Vector2(0f, h * 0.5f - 96f), Anchor.Centre, 400f);
 
             string[] labels = { "Left hand", "Right hand", "Both hands" };
+            const float gap = 16f, tileH = 170f;
+            float tileW = (inner - gap * 2f) / 3f, tileY = TileCentre(h);
             for (int i = 0; i < 3; i++)
             {
-                float cx = (i - 1) * 158f;
-                k.Glass(root, GlassStyle.Row, new Vector2(cx, -10f), new Vector2(146f, 170f), 1.4f, i == 1 ? LitSoft : (Color?)null);
-                MiniKeys(k, root, new Vector2(cx, 12f), 112f, i != 1 ? Sand : (Color?)null, i != 0 ? Blue : (Color?)null);
-                k.Text(root, $"<b>{labels[i]}</b>", 17f, k.Primary, new Vector2(cx, -62f), Anchor.Centre, 146f);
+                float cx = left + tileW * 0.5f + i * (tileW + gap);
+                k.Glass(root, GlassStyle.Row, new Vector2(cx, tileY), new Vector2(tileW, tileH), 1.4f, i == 1 ? LitSoft : (Color?)null);
+                // Picture and label as one group, centred in the tile.
+                MiniKeys(k, root, new Vector2(cx, tileY + 16f), 112f, i != 1 ? Sand : (Color?)null, i != 0 ? Blue : (Color?)null);
+                k.Text(root, $"<b>{labels[i]}</b>", 17f, k.Primary, new Vector2(cx, tileY - 44f), Anchor.Centre, tileW);
             }
-            k.Button(root, new Vector2(left + 50f, -h * 0.5f + 34f), new Vector2(100f, 40f), "Back", false, 15f);
+            BackButton(k, root, w, h);
         }
 
         // ------------------------------------------------------------------
         // Settings (picture 01's small card, picture 03's tab bar)
         // ------------------------------------------------------------------
 
+        /// <summary>Settings, with one spacing rule everywhere: 20 mm padding,
+        /// a section label 14 mm above its control, 26 mm from one control to
+        /// the next label. Each tab is as tall as its content, and the panel
+        /// keeps its top edge, so the tabs never move under your finger.</summary>
         private static void Settings(Kit k, int tab)
         {
-            Transform root = k.Root(new Vector3(0f, 0.01f, 0f));
-            // The Look tab is taller: it adds the menu glass choice on top.
-            float w = 340f, h = tab == 2 ? 544f : 470f, left = -w * 0.5f + 20f, inner = w - 40f;
+            const float w = 340f, pad = 20f, left = -w * 0.5f + pad, inner = w - pad * 2f, right = w * 0.5f - pad;
+            const float labelGap = 14f, sectionGap = 26f, rowH = 44f;
+            // Heights from the top: header 98 (title, Done, tabs), then the tab's sections.
+            float h = tab == 0
+                ? 98f + (sectionGap + labelGap + rowH * 4f) + (sectionGap + labelGap + 40f) + (sectionGap + labelGap + 26f) + pad
+                : 98f + (sectionGap + labelGap + 40f) * 2f + (sectionGap + labelGap + rowH * 5f) + pad;
+            const float topEdge = 0.27f;   // metres: the same for every tab
+            Transform root = k.Root(new Vector3(0f, topEdge - h * 0.5f * Mm, 0f));
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
-            k.Text(root, "<b>Settings</b>", 21f, k.Primary, new Vector2(left, h * 0.5f - 18f), Anchor.TopLeft, 200f);
-            k.Button(root, new Vector2(-left - 36f, h * 0.5f - 32f), new Vector2(72f, 32f), "Done", true, 14f);
-            k.PillBar(root, new Vector2(0f, h * 0.5f - 78f), new Vector2(inner, 40f), new[] { "Play", "Keys", "Look" }, tab);
+            float top = h * 0.5f;
+            k.Text(root, "<b>Settings</b>", 21f, k.Primary, new Vector2(left, top - 18f), Anchor.TopLeft, 200f);
+            k.Button(root, new Vector2(right - 36f, top - 32f), new Vector2(72f, 32f), "Done", true, 14f);
+            k.PillBar(root, new Vector2(0f, top - 78f), new Vector2(inner, 40f), new[] { "Play", "Keys", "Look" }, tab);
 
-            float y = h * 0.5f - 122f;
+            float y = top - 98f;   // the bottom of the last control
+            void Label(string text)
+            {
+                y -= sectionGap;
+                k.Text(root, text, 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 260f);
+                y -= labelGap;
+            }
+            // A grouped list: dividers start where the text starts and run to the edge.
+            void Group(int rows, Action<int, float> row)
+            {
+                float gTop = y, gh = rowH * rows;
+                k.Glass(root, GlassStyle.Row, new Vector2(0f, gTop - gh * 0.5f), new Vector2(inner, gh), 1.4f);
+                for (int i = 0; i < rows; i++)
+                {
+                    row(i, gTop - rowH * (i + 0.5f));
+                    if (i > 0)
+                        k.Glass(root, GlassStyle.Pill, new Vector2((left + 14f + right) * 0.5f, gTop - rowH * i),
+                                new Vector2(right - (left + 14f), 0.8f), 1f, new Color(1f, 1f, 1f, 0.18f), true, order: 3);
+                }
+                y -= gh;
+            }
+            void Bar(string[] labels, int picked)
+            {
+                k.PillBar(root, new Vector2(0f, y - 20f), new Vector2(inner, 40f), labels, picked, 14f);
+                y -= 40f;
+            }
+
             if (tab == 0)
             {
-                k.Text(root, "While playing, show", 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 260f);
+                Label("While playing, show");
                 (string name, bool on)[] rows = { ("Accuracy", true), ("Combo", true), ("Score", false), ("Hit words", false) };
-                float rh = 44f, top = y - 14f, gh = rh * rows.Length;
-                k.Glass(root, GlassStyle.Row, new Vector2(0f, top - gh * 0.5f), new Vector2(inner, gh), 1.4f);
-                for (int i = 0; i < rows.Length; i++)
+                // The switch is inset from the right as far as the text is from the left.
+                Group(rows.Length, (i, ry) =>
                 {
-                    float ry = top - rh * (i + 0.5f);
                     k.Text(root, rows[i].name, 15f, k.Primary, new Vector2(left + 14f, ry), Anchor.Left, 200f);
-                    k.Toggle(root, new Vector2(-left - 34f, ry), rows[i].on);
-                    if (i > 0)
-                        k.Glass(root, GlassStyle.Pill, new Vector2(10f, top - rh * i), new Vector2(inner - 28f, 0.8f), 1f,
-                                new Color(1f, 1f, 1f, 0.18f), true, order: 3);
-                }
-                y = top - gh - 28f;
-                k.Text(root, "Keys light up", 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 260f);
-                k.PillBar(root, new Vector2(0f, y - 30f), new Vector2(inner, 40f), new[] { "All", "Next notes", "Edges" }, 0, 14f);
-                y -= 76f;
-                k.Text(root, "Metronome volume", 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 260f);
-                k.Slider(root, new Vector2(0f, y - 26f), inner, 5, 3);
+                    k.Toggle(root, new Vector2(right - 14f - 23f, ry), rows[i].on);
+                });
+                Label("Keys light up");
+                Bar(new[] { "All", "Next notes", "Edges" }, 0);
+                Label("Metronome volume");
+                k.Slider(root, new Vector2(0f, y - 13f), inner, 5, 3);
             }
             else
             {
                 // Dim or Bright (decided 2026-12-02); "Auto" joins after P5.
-                k.Text(root, "Menu glass", 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 260f);
-                k.PillBar(root, new Vector2(0f, y - 30f), new Vector2(inner, 40f), new[] { "Bright room", "Dim room" },
-                          GlassTokens.Room == RoomLight.Dim ? 1 : 0, 14f);
-                y -= 74f;
-                k.Text(root, "Theme", 12.5f, k.Secondary, new Vector2(left + 2f, y), Anchor.Left, 260f);
-                k.PillBar(root, new Vector2(0f, y - 30f), new Vector2(inner, 40f), new[] { "Calm", "Bright", "Strong" }, 0, 14f);
-                y -= 74f;
+                Label("Menu glass");
+                Bar(new[] { "Bright room", "Dim room" }, GlassTokens.Room == RoomLight.Dim ? 1 : 0);
+                Label("Theme");
+                Bar(new[] { "Calm", "Bright", "Strong" }, 0);
+                Label("Note colours");
                 (string name, Color[] options, int picked)[] rows =
                 {
                     ("Left hand", new[] { Sand, Coral, Lavender, Mint, Blue }, 0),
@@ -362,18 +414,15 @@ namespace PianoGlass.EditorTools
                     ("Wrong", new[] { Coral, GlassTokens.Hex("#FF9F43"), Lavender, Sand, Blue }, 0),
                     ("Missed", new[] { Slate, GlassTokens.Hex("#4A4F57"), Lavender, Coral, Blue }, 0),
                 };
-                float rh = 44f, gh = rh * rows.Length;
-                k.Glass(root, GlassStyle.Row, new Vector2(0f, y - gh * 0.5f), new Vector2(inner, gh), 1.4f);
-                for (int i = 0; i < rows.Length; i++)
+                const float sw = 22f, sp = 33f;
+                Group(rows.Length, (i, ry) =>
                 {
-                    float ry = y - rh * (i + 0.5f);
                     k.Text(root, rows[i].name, 14.5f, k.Primary, new Vector2(left + 14f, ry), Anchor.Left, 120f);
+                    float last = right - 14f - sw * 0.5f;
                     for (int j = 0; j < rows[i].options.Length; j++)
-                        k.Swatch(root, new Vector2(left + 128f + j * 33f, ry), 22f, rows[i].options[j], j == rows[i].picked);
-                    if (i > 0)
-                        k.Glass(root, GlassStyle.Pill, new Vector2(10f, y - rh * i), new Vector2(inner - 28f, 0.8f), 1f,
-                                new Color(1f, 1f, 1f, 0.18f), true, order: 3);
-                }
+                        k.Swatch(root, new Vector2(last - (rows[i].options.Length - 1 - j) * sp, ry), sw,
+                                 rows[i].options[j], j == rows[i].picked);
+                });
             }
         }
 
@@ -381,40 +430,49 @@ namespace PianoGlass.EditorTools
         // The song panel, with picture 04's grab bar
         // ------------------------------------------------------------------
 
+        /// <summary>20 mm padding and 10 mm between every row; the panel is
+        /// exactly as tall as its content.</summary>
         private static void SongPanel(Kit k)
         {
             Transform root = k.Root(new Vector3(0f, 0.02f, 0f));
-            const float w = 300f, h = 380f, left = -w * 0.5f + 20f, inner = w - 40f;
+            const float w = 300f, pad = 20f, gap = 10f, left = -w * 0.5f + pad, inner = w - pad * 2f;
+            // Title block 74, then Pause 50, Restart/Songs 42, tempo 44, chips 38, Settings 40.
+            float[] rows = { 50f, 42f, 44f, 38f, 40f };
+            float h = 74f + pad;
+            foreach (float r in rows) h += r + gap;
+            h -= gap;
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
-            k.Text(root, "<b>Twinkle, Twinkle</b>", 18f, k.Primary, new Vector2(left, h * 0.5f - 18f), Anchor.TopLeft, 230f);
-            k.Text(root, "Playing  ·  bar 5 of 16", 13f, k.Secondary, new Vector2(left, h * 0.5f - 44f), Anchor.TopLeft, 230f);
+            float top = h * 0.5f;
+            k.Text(root, "<b>Twinkle, Twinkle</b>", 18f, k.Primary, new Vector2(left, top - 18f), Anchor.TopLeft, 230f);
+            k.Text(root, "Playing  ·  bar 5 of 16", 13f, k.Secondary, new Vector2(left, top - 44f), Anchor.TopLeft, 230f);
 
-            float y = h * 0.5f - 100f;
-            k.Button(root, new Vector2(0f, y), new Vector2(inner, 50f), "Pause", true, 19f);
-            y -= 58f;
-            k.Button(root, new Vector2(-inner * 0.25f - 2f, y), new Vector2(inner * 0.5f - 4f, 42f), "Restart", false, 15.5f);
-            k.Button(root, new Vector2(inner * 0.25f + 2f, y), new Vector2(inner * 0.5f - 4f, 42f), "Songs", false, 15.5f);
+            float y = top - 74f;
+            float Next(float rh) { float c = y - rh * 0.5f; y -= rh + gap; return c; }
 
-            y -= 54f;
-            k.Glass(root, GlassStyle.Pill, new Vector2(0f, y), new Vector2(inner, 44f), 1.4f, order: 2);
-            k.Glass(root, GlassStyle.Pill, new Vector2(-inner * 0.5f + 24f, y), new Vector2(36f, 36f), 1f, Lit, order: 3);
-            k.Glass(root, GlassStyle.Pill, new Vector2(inner * 0.5f - 24f, y), new Vector2(36f, 36f), 1f, Lit, order: 3);
-            k.Text(root, "<b>–</b>", 20f, k.Primary, new Vector2(-inner * 0.5f + 24f, y + 1f), Anchor.Centre, 36f);
-            k.Text(root, "<b>+</b>", 20f, k.Primary, new Vector2(inner * 0.5f - 24f, y + 1f), Anchor.Centre, 36f);
-            k.Text(root, "Tempo <b>85%</b>", 15.5f, k.Primary, new Vector2(0f, y), Anchor.Centre, 140f);
+            k.Button(root, new Vector2(0f, Next(50f)), new Vector2(inner, 50f), "Pause", true, 19f);
+            float ry = Next(42f), half = (inner - gap) * 0.5f;
+            k.Button(root, new Vector2(left + half * 0.5f, ry), new Vector2(half, 42f), "Restart", false, 15.5f);
+            k.Button(root, new Vector2(-left - half * 0.5f, ry), new Vector2(half, 42f), "Songs", false, 15.5f);
 
-            y -= 52f;
+            float ty = Next(44f);
+            k.Glass(root, GlassStyle.Pill, new Vector2(0f, ty), new Vector2(inner, 44f), 1.4f, order: 2);
+            k.Glass(root, GlassStyle.Pill, new Vector2(left + 22f, ty), new Vector2(36f, 36f), 1f, Lit, order: 3);
+            k.Glass(root, GlassStyle.Pill, new Vector2(-left - 22f, ty), new Vector2(36f, 36f), 1f, Lit, order: 3);
+            k.Text(root, "<b>–</b>", 20f, k.Primary, new Vector2(left + 22f, ty), Anchor.Centre, 36f);
+            k.Text(root, "<b>+</b>", 20f, k.Primary, new Vector2(-left - 22f, ty), Anchor.Centre, 36f);
+            k.Text(root, "Tempo <b>85%</b>", 15.5f, k.Primary, new Vector2(0f, ty), Anchor.Centre, 140f);
+
+            float cy = Next(38f);
             string[] chips = { "Metronome", "Wait mode", "Fade" };
             bool[] on = { true, false, false };
-            float cw = (inner - 8f) / 3f;
+            float cw = (inner - gap * 2f) / 3f;
             for (int i = 0; i < 3; i++)
-                k.Button(root, new Vector2(-inner * 0.5f + cw * 0.5f + i * (cw + 4f), y), new Vector2(cw, 38f), chips[i], on[i], 13f);
+                k.Button(root, new Vector2(left + cw * 0.5f + i * (cw + gap), cy), new Vector2(cw, 38f), chips[i], on[i], 12f);
 
-            y -= 50f;
-            k.Button(root, new Vector2(0f, y), new Vector2(inner, 40f), "Settings", false, 15f);
+            k.Button(root, new Vector2(0f, Next(40f)), new Vector2(inner, 40f), "Settings", false, 15f);
 
             // The grab bar: hold it to move the panel.
-            k.Glass(root, GlassStyle.Panel, new Vector2(0f, -h * 0.5f - 20f), new Vector2(90f, 10f), 1f,
+            k.Glass(root, GlassStyle.Panel, new Vector2(0f, -top - 20f), new Vector2(90f, 10f), 1f,
                     new Color(0.80f, 0.83f, 0.88f, 0.85f), order: 0, radiusMm: 5f);
         }
 
@@ -422,22 +480,27 @@ namespace PianoGlass.EditorTools
         // Popups and setup
         // ------------------------------------------------------------------
 
-        /// <summary>Picture 27's shape: one big picture, one headline, one button.</summary>
+        /// <summary>Picture 27's shape: one big picture, one headline, one
+        /// button. An alert layout: the picture on the left, centred top to
+        /// bottom; the headline, text and button in one column on the right,
+        /// sharing a left edge. 24 mm padding all round.</summary>
         private static void Popup(Kit k)
         {
             Transform root = k.Root(new Vector3(0f, 0.02f, 0f));
-            const float w = 520f, h = 250f;
+            const float w = 520f, h = 190f, pad = 24f, icon = 132f;
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
-            k.Glass(root, GlassStyle.Pill, new Vector2(-w * 0.5f + 96f, 22f), new Vector2(132f, 132f), 1.4f, order: 1);
-            MiniKeys(k, root, new Vector2(-w * 0.5f + 96f, 30f), 92f, null, null, 0.55f);
-            k.Glass(root, GlassStyle.Pill, new Vector2(-w * 0.5f + 96f, -12f), new Vector2(46f, 22f), 1f,
+            float ix = -w * 0.5f + pad + icon * 0.5f;
+            k.Glass(root, GlassStyle.Pill, new Vector2(ix, 0f), new Vector2(icon, icon), 1.4f, order: 1);
+            MiniKeys(k, root, new Vector2(ix, 8f), 92f, null, null, 0.55f);
+            k.Glass(root, GlassStyle.Pill, new Vector2(ix, -34f), new Vector2(46f, 22f), 1f,
                     new Color(1f, 0.42f, 0.36f, 0.85f), order: 7);
-            k.Text(root, "<b>USB</b>", 11f, k.Primary, new Vector2(-w * 0.5f + 96f, -12f), Anchor.Centre, 46f);
-            float tx = -w * 0.5f + 186f;
-            k.Text(root, "<b>Your piano was unplugged</b>", 21f, k.Primary, new Vector2(tx, 74f), Anchor.TopLeft, 310f);
+            k.Text(root, "<b>USB</b>", 11f, k.Primary, new Vector2(ix, -34f), Anchor.Centre, 46f);
+
+            float tx = ix + icon * 0.5f + 24f, top = h * 0.5f - pad;
+            k.Text(root, "<b>Your piano was unplugged</b>", 21f, k.Primary, new Vector2(tx, top + 2f), Anchor.TopLeft, 310f);
             k.Text(root, "The song is paused. Plug it back in to keep your score.", 15f, k.Secondary,
-                   new Vector2(tx, 38f), Anchor.TopLeft, 300f, 60f);
-            k.Button(root, new Vector2(0f, -h * 0.5f + 40f), new Vector2(260f, 46f), "Continue without piano", true, 16f);
+                   new Vector2(tx, top - 32f), Anchor.TopLeft, 300f, 60f);
+            k.Button(root, new Vector2(tx + 130f, -h * 0.5f + pad + 23f), new Vector2(260f, 46f), "Continue without piano", true, 16f);
         }
 
         /// <summary>#43 as the first-time setup, picture 20's style: step
@@ -445,34 +508,31 @@ namespace PianoGlass.EditorTools
         private static void SetupStep(Kit k)
         {
             Transform root = k.Root(new Vector3(0f, 0.02f, 0f));
-            const float w = 560f, h = 420f;
+            const float w = StepW, h = StepH;
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
-            k.Text(root, "Setup", 13f, k.Secondary, new Vector2(0f, h * 0.5f - 22f), Anchor.Centre, 200f);
-            StepDots(k, root, new Vector2(0f, h * 0.5f - 46f), 4, 1);
-            k.Text(root, "<b>How will you play?</b>", 26f, k.Primary, new Vector2(0f, h * 0.5f - 92f), Anchor.Centre, 480f);
+            StepHeader(k, root, h, 1, "How will you play?");
 
             (string title, string sub)[] choices = { ("With my piano", "Plug its USB cable into the headset"), ("Without a piano", "Follow along, no score") };
+            float tileY = TileCentre(h);
             for (int i = 0; i < 2; i++)
             {
-                float cx = (i - 0.5f) * 236f;
-                k.Glass(root, GlassStyle.Row, new Vector2(cx, -22f), new Vector2(220f, 190f), 1.4f, i == 0 ? LitSoft : (Color?)null);
-                MiniKeys(k, root, new Vector2(cx, 18f), 140f, i == 0 ? Blue : (Color?)null, null, i == 0 ? 1f : 0.45f);
-                k.Text(root, $"<b>{choices[i].title}</b>", 17f, k.Primary, new Vector2(cx, -52f), Anchor.Centre, 210f);
-                k.Text(root, choices[i].sub, 12.5f, k.Secondary, new Vector2(cx, -76f), Anchor.Centre, 210f);
+                float cx = SetupTileX(w, i);
+                k.Glass(root, GlassStyle.Row, new Vector2(cx, tileY), new Vector2(SetupTileW(w), SetupTileH), 1.4f, i == 0 ? LitSoft : (Color?)null);
+                MiniKeys(k, root, new Vector2(cx, tileY + 25f), 140f, i == 0 ? Blue : (Color?)null, null, i == 0 ? 1f : 0.45f);
+                SetupTileText(k, root, cx, tileY, w, choices[i].title, choices[i].sub);
             }
-            k.Button(root, new Vector2(-w * 0.5f + 70f, -h * 0.5f + 34f), new Vector2(100f, 40f), "Back", false, 15f);
+            BackButton(k, root, w, h);
         }
 
         /// <summary>Setup step 1: the room light, which picks the glass every
-        /// later panel uses. Each tile shows a little menu on that kind of wall.</summary>
+        /// later panel uses. Each tile shows a little menu on that kind of
+        /// wall. Laid out exactly like the other setup steps.</summary>
         private static void SetupRoom(Kit k)
         {
             Transform root = k.Root(new Vector3(0f, 0.02f, 0f));
-            const float w = 560f, h = 420f;
+            const float w = StepW, h = StepH;
             k.Glass(root, GlassStyle.Panel, Vector2.zero, new Vector2(w, h), 2f);
-            k.Text(root, "Setup", 13f, k.Secondary, new Vector2(0f, h * 0.5f - 22f), Anchor.Centre, 200f);
-            StepDots(k, root, new Vector2(0f, h * 0.5f - 46f), 4, 0);
-            k.Text(root, "<b>Is your room bright or dim?</b>", 26f, k.Primary, new Vector2(0f, h * 0.5f - 92f), Anchor.Centre, 480f);
+            StepHeader(k, root, h, 0, "Is your room bright or dim?");
 
             bool dimPicked = GlassTokens.Room == RoomLight.Dim;
             (string title, string sub)[] choices =
@@ -480,30 +540,70 @@ namespace PianoGlass.EditorTools
                 ("Bright", "Daylight or ceiling lights on"),
                 ("Dim", "A lamp, or evening light"),
             };
+            float tileY = TileCentre(h);
             for (int i = 0; i < 2; i++)
             {
                 bool dim = i == 1, picked = dim == dimPicked;
-                float cx = (i - 0.5f) * 236f;
-                k.Glass(root, GlassStyle.Row, new Vector2(cx, -22f), new Vector2(220f, 190f), 1.4f, picked ? LitSoft : (Color?)null);
+                float cx = SetupTileX(w, i);
+                k.Glass(root, GlassStyle.Row, new Vector2(cx, tileY), new Vector2(SetupTileW(w), SetupTileH), 1.4f, picked ? LitSoft : (Color?)null);
 
-                // The little wall, and what shows through the little menu on it.
-                var wall = new Vector2(cx, 22f);
-                k.Glass(root, GlassStyle.Row, wall, new Vector2(160f, 96f), 0.9f,
+                // The little wall (as tall as the keyboard picture on the other
+                // steps), and what shows through the little menu on it.
+                var wall = new Vector2(cx, tileY + 25f);
+                k.Glass(root, GlassStyle.Row, wall, new Vector2(150f, 84f), 0.9f,
                         dim ? new Color(0.07f, 0.075f, 0.09f, 0.95f) : new Color(0.93f, 0.90f, 0.84f, 0.97f),
                         true, order: 4, radiusMm: 8f);
-                if (dim) MiniKeys(k, root, wall + new Vector2(0f, -6f), 120f, null, null, 0.3f);
+                if (dim) MiniKeys(k, root, wall, 112f, null, null, 0.3f);
                 Color card = dim ? new Color(0.46f, 0.48f, 0.52f, 0.36f) : new Color(0.12f, 0.13f, 0.15f, 0.76f);
-                k.Glass(root, GlassStyle.Row, wall, new Vector2(92f, 58f), 0.5f, card, order: 7, radiusMm: 7f);
+                k.Glass(root, GlassStyle.Row, wall, new Vector2(88f, 52f), 0.5f, card, order: 7, radiusMm: 7f);
                 for (int line = 0; line < 2; line++)
-                    k.Glass(root, GlassStyle.Pill, wall + new Vector2(line == 0 ? -8f : -16f, 10f - line * 16f),
+                    k.Glass(root, GlassStyle.Pill, wall + new Vector2(line == 0 ? -8f : -16f, 7f - line * 14f),
                             new Vector2(line == 0 ? 56f : 40f, 7f), 0.3f, new Color(0.96f, 0.97f, 0.98f, line == 0 ? 0.95f : 0.7f),
                             true, order: 8);
-
-                k.Text(root, $"<b>{choices[i].title}</b>", 17f, k.Primary, new Vector2(cx, -52f), Anchor.Centre, 210f);
-                k.Text(root, choices[i].sub, 12.5f, k.Secondary, new Vector2(cx, -76f), Anchor.Centre, 210f);
+                SetupTileText(k, root, cx, tileY, w, choices[i].title, choices[i].sub);
             }
-            k.Text(root, "You can change this in Settings.", 12.5f, k.Secondary, new Vector2(0f, -h * 0.5f + 34f), Anchor.Centre, 300f);
+            // Where Back sits on the other steps (the first step has none).
+            k.Text(root, "You can change this in Settings.", 12.5f, k.Secondary, new Vector2(0f, -h * 0.5f + StepPad + 20f), Anchor.Centre, 300f);
         }
+
+        // ------------------------------------------------------------------
+        // Step screens share one frame: size, padding, header, tiles, Back
+        // ------------------------------------------------------------------
+
+        private const float StepW = 560f, StepH = 420f, StepPad = 22f, SetupTileH = 190f;
+
+        /// <summary>"Setup", the step dots and the question.</summary>
+        private static void StepHeader(Kit k, Transform root, float h, int step, string question)
+        {
+            k.Text(root, "Setup", 13f, k.Secondary, new Vector2(0f, h * 0.5f - 24f), Anchor.Centre, 200f);
+            StepDots(k, root, new Vector2(0f, h * 0.5f - 48f), 4, step);
+            k.Text(root, $"<b>{question}</b>", 26f, k.Primary, new Vector2(0f, h * 0.5f - 92f), Anchor.Centre, 480f);
+        }
+
+        /// <summary>Tiles sit centred between the question (or subtitle) and
+        /// the Back row, so the space above and below them is the same.</summary>
+        private static float TileCentre(float h)
+        {
+            float above = h * 0.5f - 108f;                  // just under the question
+            float below = -h * 0.5f + StepPad + 40f;         // the top of the Back row
+            return (above + below) * 0.5f;
+        }
+
+        private static float SetupTileW(float w) => (w - StepPad * 2f - 16f) * 0.5f;
+        private static float SetupTileX(float w, int i) =>
+            -w * 0.5f + StepPad + SetupTileW(w) * 0.5f + i * (SetupTileW(w) + 16f);
+
+        /// <summary>A setup tile's title and line, under its 84 mm picture;
+        /// picture, title and line are one group centred in the tile.</summary>
+        private static void SetupTileText(Kit k, Transform root, float cx, float tileY, float w, string title, string sub)
+        {
+            k.Text(root, $"<b>{title}</b>", 17f, k.Primary, new Vector2(cx, tileY - 40f), Anchor.Centre, SetupTileW(w) - 20f);
+            k.Text(root, sub, 12.5f, k.Secondary, new Vector2(cx, tileY - 62f), Anchor.Centre, SetupTileW(w) - 20f);
+        }
+
+        /// <summary>Back: 22 mm from the left and bottom edges, in line with the tiles.</summary>
+        private static void BackButton(Kit k, Transform root, float w, float h) =>
+            k.Button(root, new Vector2(-w * 0.5f + StepPad + 50f, -h * 0.5f + StepPad + 20f), new Vector2(100f, 40f), "Back", false, 15f);
 
         // ------------------------------------------------------------------
         // Small parts
