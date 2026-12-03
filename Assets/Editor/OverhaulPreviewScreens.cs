@@ -66,6 +66,11 @@ namespace PianoGlass.EditorTools
             ("10-popup-unplugged", new Vector3(0f, 0f, -0.95f), Popup),
             ("11-setup-step", new Vector3(0f, 0f, -0.95f), SetupStep),
             ("13-setup-room-light", new Vector3(0f, 0f, -0.95f), SetupRoom),
+            ("13-setup-room-light-app", new Vector3(0f, 0f, -0.95f), k => AppSetup(k, SetupPage.Room)),
+            ("11-setup-step-app", new Vector3(0f, 0f, -0.95f), k => AppSetup(k, SetupPage.Piano)),
+            ("14-setup-keys-app", new Vector3(0f, 0f, -0.95f), k => AppSetup(k, SetupPage.KeysAsk)),
+            ("14b-setup-keys-placed-app", new Vector3(0f, 0f, -0.95f), k => AppSetup(k, SetupPage.KeysPlaced)),
+            ("15-setup-first-song-app", new Vector3(0f, 0f, -0.95f), k => AppSetup(k, SetupPage.Song)),
             ("12-resume-countdown", new Vector3(0f, 0f, -0.55f), Countdown),
             ("10-popup-unplugged-app", new Vector3(0f, 0f, -0.95f), k => AppPopup(k, PianoPopup.Unplugged)),
             ("10b-popup-connect-app", new Vector3(0f, 0f, -0.95f), k => AppPopup(k, PianoPopup.Connect)),
@@ -136,6 +141,16 @@ namespace PianoGlass.EditorTools
                            : state == 3 ? "<b>Right controller: touch the middle of A0's front edge (lowest key) with the tip, pull the trigger. No controller? Press and hold it</b>"
                            : null;
             view.Show(cells, message);
+        }
+
+        /// <summary>The app's real first-time setup (SetupView), one step.</summary>
+        private static void AppSetup(Kit k, SetupPage page)
+        {
+            RectTransform canvas = k.Canvas(new Vector3(0f, 0.02f, 0f), new Vector2(SetupView.W, SetupView.H));
+            var view = new SetupView(k.Builder, canvas);
+            view.SetRoom(GlassTokens.Room == RoomLight.Dim);
+            view.SetConnected(false);
+            view.Show(page);
         }
 
         /// <summary>The app's real piano popup (PianoPopupView), with the
