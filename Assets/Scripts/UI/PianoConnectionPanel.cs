@@ -33,6 +33,10 @@ namespace PianoGlass.UI
         private PianoPopupView _view;
         private static PianoConnectionPanel _instance;
 
+        /// <summary>A piano popup is up: the status strip, which shares the
+        /// view straight ahead, waits so the two never stack (round 14).</summary>
+        public static bool Showing { get; private set; }
+
         /// <summary>The first-time setup's "Without a piano" (#43).</summary>
         public static void PlayWithoutPiano()
         {
@@ -44,7 +48,11 @@ namespace PianoGlass.UI
         private PianoPopup _shown = PianoPopup.None;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Add() => _instance = new GameObject(nameof(PianoConnectionPanel)).AddComponent<PianoConnectionPanel>();
+        private static void Add()
+        {
+            Showing = false;
+            _instance = new GameObject(nameof(PianoConnectionPanel)).AddComponent<PianoConnectionPanel>();
+        }
 
         private void Start()
         {
@@ -93,6 +101,7 @@ namespace PianoGlass.UI
 
             if (show != PianoPopup.None && _shown == PianoPopup.None) PlaceInFront();
             _shown = show;
+            Showing = show != PianoPopup.None;
             _canvas.gameObject.SetActive(show != PianoPopup.None);
             if (show == PianoPopup.None) return;
             _view.Show(_flow.Title, _flow.Detail, _flow.ButtonLabel, show == PianoPopup.Reconnected);

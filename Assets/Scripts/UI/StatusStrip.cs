@@ -131,7 +131,7 @@ namespace PianoGlass.UI
         {
             Compose();
             bool show = (_lines.Count > 0 || _cells.Count > 0) && ResultsCard.StatusShown && !LaunchResync.WaitingForRecenter &&
-                        !FirstRunSetup.Showing;
+                        !FirstRunSetup.Showing && !PianoConnectionPanel.Showing;
             if (_canvas.gameObject.activeSelf != show) _canvas.gameObject.SetActive(show);
             Place();
             if (!show) return;
