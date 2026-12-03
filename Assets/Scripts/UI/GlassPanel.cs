@@ -41,6 +41,7 @@ namespace PianoGlass.UI
         private float _builtScale = -1f;
         private Color? _tintOverride;
         private bool _plain;
+        private float? _radiusOverride;
         private int _sortingOrder;
         private CanvasGroup[] _groups;
         private float _fade = 1f;
@@ -123,6 +124,15 @@ namespace PianoGlass.UI
         public void SetPlain(bool plain)
         {
             _plain = plain;
+            _builtScale = -1f;
+        }
+
+        /// <summary>A corner radius of its own, metres, instead of the
+        /// layer's: a free button as round as a pill, a mini key. Null
+        /// returns to the token. Clamped so it always fits.</summary>
+        public void SetRadius(float? metres)
+        {
+            _radiusOverride = metres;
             _builtScale = -1f;
         }
 
@@ -258,6 +268,7 @@ namespace PianoGlass.UI
                 // Chart bars keep a small radius; a plain pill stays a pill.
                 if (style == GlassStyle.Row) _block.SetFloat(RadiusId, GlassShape.ClampRadius(0.002f, half));
             }
+            if (_radiusOverride.HasValue) _block.SetFloat(RadiusId, GlassShape.ClampRadius(_radiusOverride.Value, half));
             _renderer.SetPropertyBlock(_block);
         }
 
