@@ -2,26 +2,28 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 using PianoGlass.Piano;
+using PianoGlass.Scoring;
 using PianoGlass.Song;
 using PianoGlass.Transport;
 
 namespace PianoGlass.UI
 {
     /// <summary>
-    /// The song list on Liquid Glass: one row per song, five rows to a page.
-    /// Songs from the player's own Songs folder carry a "Your song" tag
-    /// (#40). Tapping a song asks which hand next, Left, Right or Both, with
-    /// the last choice lit (#39: picking the hand first was confusing); a song
-    /// whose hands are unknown skips that step and plays all notes. Shows at launch once the keys are placed, and
-    /// from the results card's Songs button. It hides while a song plays, and
-    /// steps aside for calibration instructions the same way the results card
-    /// does. SceneSetup makes the Canvas and its wiring; the rest is built
-    /// here. Canvas units are millimetres (scale 0.001).
+    /// The song list: one row per song, five rows to a page, each with its
+    /// best score. Songs from the player's own Songs folder carry a "Your
+    /// song" tag (#40). Tapping a song asks which hand next, Left, Right or
+    /// Both, with the last choice lit (#39: picking the hand first was
+    /// confusing); a song whose hands are unknown skips that step and plays
+    /// all notes. Shows at launch once the keys are placed, and from the
+    /// results card's Songs button. It hides while a song plays, and steps
+    /// aside for calibration instructions the same way the results card
+    /// does. SceneSetup makes the Canvas and its wiring.
     ///
-    /// Pressed with the controller ray (OvrUiPointer), or the mouse in the
-    /// editor (EditorUiPointer).
+    /// The glass itself is SongPickerView (the overhaul's approved pictures
+    /// 05 and 06); this decides when it shows and what a press does.
+    /// Pressed with a poke, the controller ray (OvrUiPointer), or the mouse
+    /// in the editor (EditorUiPointer).
     /// </summary>
     [RequireComponent(typeof(Canvas))]
     public class SongPicker : MonoBehaviour
@@ -36,38 +38,10 @@ namespace PianoGlass.UI
         [SerializeField] private Material textMaterial;
         [SerializeField] private Material glassMaterial;
 
-        // ---- Layout, mm from the panel's centre ----------------------------
-        private static readonly Vector2 Size = new Vector2(520f, 440f);
-        private const float HeaderY = 182f, RowsTop = 130f, RowPitch = 58f, RowHeight = 52f, FooterY = -180f;
-        private const float Inner = 480f, Left = -240f;
-        private const float PillHeight = 40f;
-
-        private const float PanelDepth = 0.002f, RowDepth = 0.0014f, PillDepth = 0.001f;
-        private const int OrderPanel = -6, OrderRow = -5, OrderPill = -3;
-
-        private static readonly Color ButtonFill = new Color(0.60f, 0.65f, 0.70f, 0.22f);
-        private static readonly Color RowFill = new Color(0.55f, 0.60f, 0.66f, 0.16f);
-        private static readonly Color CurrentFill = new Color(1f, 1f, 1f, 0.20f);
-        private static readonly Color GreyedFill = new Color(0.40f, 0.42f, 0.45f, 0.10f);
-        private static readonly Color YourSongFill = new Color(0.40f, 0.68f, 0.95f, 0.40f);
-
-        private sealed class RowView
-        {
-            public GlassButton Button;
-            public TextMeshProUGUI Title, Detail;
-            /// <summary>"Your song": a song from the player's own Songs folder (#40).</summary>
-            public GameObject OwnTag;
-        }
-
-        private const float TagWidth = 100f, TagHeight = 26f;
-
         private Canvas _canvas;
-        private bool _built, _wantOpen = true, _shown;
-        private Color _primary, _secondary;
-        private readonly RowView[] _rows = new RowView[SongLibrary.RowsPerPage];
-        private GlassButton _leftHand, _rightHand, _bothHands, _previous, _next;
-        private TextMeshProUGUI _pageText, _handSong;
-        private GameObject _listView, _handView;
+        private SongPickerView _view;
+        private ScoreKeeper _scores;
+        private bool _wantOpen = true, _shown;
         /// <summary>The song tapped, waiting for its hand.</summary>
         private SongRow _pending;
         private PracticeHand _hand = PracticeHand.Right;
@@ -88,6 +62,7 @@ namespace PianoGlass.UI
             if (transport == null) transport = FindAnyObjectByType<SongTransport>();
             if (calibration == null) calibration = FindAnyObjectByType<KeyboardCalibration>();
             if (tip == null) tip = FindAnyObjectByType<ControllerTipCalibration>();
+            _scores = FindAnyObjectByType<ScoreKeeper>();
             if (font == null || glassMaterial == null)
                 Debug.LogError("[Songs] picker font or glass material missing -- run PianoGlass/Scene/Configure Songs.");
 
@@ -158,63 +133,34 @@ namespace PianoGlass.UI
         {
             SongLibrary library = current.Library;
             _page = Mathf.Clamp(_page, 0, library.PageCount - 1);
+            // The archive loads in the background; until then every best is a dash.
+            Dictionary<string, double> best = _scores != null && _scores.Archive.IsLoaded
+                ? AttemptHistory.BestBySong(_scores.Archive.AllExcept(null))
+                : null;
 
-            for (int i = 0; i < _rows.Length; i++)
+            var items = new List<SongListItem>();
+            for (int i = 0; i < SongLibrary.RowsPerPage; i++)
             {
                 int index = _page * SongLibrary.RowsPerPage + i;
-                RowView view = _rows[i];
-                bool used = index < library.Rows.Count;
-                view.Button.gameObject.SetActive(used);
-                if (!used) continue;
-
+                if (index >= library.Rows.Count) break;
                 SongRow row = library.Rows[index];
-                bool isCurrent = current.Row != null && current.Row.Key == row.Key;
-                view.Title.text = row.Title;
-                view.OwnTag.SetActive(!row.IsBuiltIn);
-                float titleWidth = Inner - 32f - (row.IsBuiltIn ? 0f : TagWidth + 12f);
-                var titleRect = (RectTransform)view.Title.transform;
-                titleRect.sizeDelta = new Vector2(titleWidth, titleRect.sizeDelta.y);
-                view.Title.color = row.CanLoad ? _primary : _secondary;
-                view.Detail.text = row.Detail;
-                view.Detail.color = isCurrent ? _primary : _secondary;
-                view.Button.Button.interactable = row.CanLoad;
-                view.Button.SetFill(!row.CanLoad ? GreyedFill : isCurrent ? CurrentFill : RowFill);
+                items.Add(new SongListItem
+                {
+                    Title = row.Title,
+                    Detail = row.Detail,
+                    Best = AttemptHistory.BestText(best, row.Title),
+                    Yours = !row.IsBuiltIn,
+                    CanLoad = row.CanLoad,
+                    IsCurrent = current.Row != null && current.Row.Key == row.Key,
+                });
             }
-
-            bool paged = library.PageCount > 1;
-            _previous.gameObject.SetActive(paged);
-            _next.gameObject.SetActive(paged);
-            _pageText.gameObject.SetActive(paged);
-            if (paged)
-            {
-                _pageText.text = $"{_page + 1} of {library.PageCount}";
-                SetPageButton(_previous, _page > 0);
-                SetPageButton(_next, _page < library.PageCount - 1);
-            }
-
-            FillSwitch();
+            _view.ShowList(items, Mathf.Min(library.Rows.Count, SongLibrary.RowsPerPage), _page, library.PageCount,
+                           library.Rows.Count);
         }
-
-        private static void SetPageButton(GlassButton button, bool usable)
-        {
-            button.Button.interactable = usable;
-            button.SetFill(usable ? ButtonFill : GreyedFill);
-        }
-
-        private void FillSwitch()
-        {
-            NotePalette palette = current.Palette;
-            _leftHand.SetFill(_hand == PracticeHand.Left ? Selected(palette.leftHand) : ButtonFill);
-            _rightHand.SetFill(_hand == PracticeHand.Right ? Selected(palette.rightHand) : ButtonFill);
-            _bothHands.SetFill(_hand == PracticeHand.Both ? Selected(palette.allNotes) : ButtonFill);
-        }
-
-        private static Color Selected(Color hand) => new Color(hand.r, hand.g, hand.b, 0.62f);
 
         private void OnHand(PracticeHand hand)
         {
             _hand = hand;
-            FillSwitch();
             SongRow row = _pending;
             ShowHandStep(null);
             if (row != null && current.Pick(row, hand)) Close();
@@ -238,12 +184,14 @@ namespace PianoGlass.UI
         private void ShowHandStep(SongRow row)
         {
             _pending = row;
-            if (_listView == null) return;
-            _listView.SetActive(row == null);
-            _handView.SetActive(row != null);
-            if (row == null) return;
-            _handSong.text = row.Title;
-            FillSwitch();
+            if (_view == null) return;
+            if (row == null)
+            {
+                _view.ShowHands(false);
+                return;
+            }
+            NotePalette palette = current.Palette;
+            _view.ShowHandStep(row.Title, _hand, palette.leftHand, palette.rightHand);
         }
 
         private void OnPage(int direction)
@@ -252,177 +200,29 @@ namespace PianoGlass.UI
             Fill();
         }
 
-        // ------------------------------------------------------------------
-        // Building
-        // ------------------------------------------------------------------
-
         private void Build()
         {
-            if (_built) return;
-            _built = true;
+            if (_view != null) return;
             _canvas = GetComponent<Canvas>();
-            _primary = tokens != null ? tokens.textPrimary : GlassTokens.DefaultTextPrimary;
-            _secondary = tokens != null ? tokens.textSecondary : GlassTokens.DefaultTextSecondary;
-            ((RectTransform)transform).sizeDelta = Size;
-            if (TryGetComponent(out GlassPanel glass)) glass.SetSortingOrder(OrderPanel);
-
-            _listView = View("List");
-            _handView = View("Hand");
-            Transform root = _listView.transform;
-            Text(root, "Title", 26f, _primary, TextAlignmentOptions.TopLeft, new Vector2(Left, HeaderY + 17f), 200f, true)
-                .text = "Songs";
-
-            for (int i = 0; i < _rows.Length; i++) _rows[i] = BuildRow(root, i);
-
-            const float pageWidth = 88f, closeWidth = 104f;
-            _previous = Pill(root, "Previous", new Vector2(Left + pageWidth * 0.5f, FooterY),
-                             new Vector2(pageWidth, PillHeight), "Prev", () => OnPage(-1));
-            _next = Pill(root, "Next", new Vector2(Left + pageWidth * 1.5f + 96f, FooterY),
-                         new Vector2(pageWidth, PillHeight), "Next", () => OnPage(+1));
-            _pageText = Text(root, "Page", 15f, _secondary, TextAlignmentOptions.Center,
-                             new Vector2(Left + pageWidth, FooterY + 11f), 96f);
-            Pill(root, "Close", new Vector2(Inner * 0.5f - closeWidth * 0.5f, FooterY),
-                 new Vector2(closeWidth, PillHeight), "Close", Close);
-
-            BuildHandStep(_handView.transform, pageWidth, closeWidth);
-            ShowHandStep(null);
-        }
-
-        private const float HandWidth = 148f, HandHeight = 130f, HandGap = 12f, HandY = 10f;
-
-        /// <summary>Left, Right and Both as big buttons, the chosen one in its
-        /// hand's colour (#11 added Both).</summary>
-        private void BuildHandStep(Transform root, float backWidth, float closeWidth)
-        {
-            Text(root, "Title", 26f, _primary, TextAlignmentOptions.TopLeft, new Vector2(Left, HeaderY + 17f), 300f, true)
-                .text = "Which hand?";
-            _handSong = Text(root, "Song", 20f, _secondary, TextAlignmentOptions.TopLeft,
-                             new Vector2(Left, HeaderY - 24f), Inner);
-            _handSong.overflowMode = TextOverflowModes.Ellipsis;
-
-            var size = new Vector2(HandWidth, HandHeight);
-            _leftHand = Pill(root, "Left", new Vector2(-HandWidth - HandGap, HandY), size, "Left",
-                             () => OnHand(PracticeHand.Left), 26f);
-            _rightHand = Pill(root, "Right", new Vector2(0f, HandY), size, "Right",
-                              () => OnHand(PracticeHand.Right), 26f);
-            _bothHands = Pill(root, "Both", new Vector2(HandWidth + HandGap, HandY), size, "Both",
-                              () => OnHand(PracticeHand.Both), 26f);
-
-            Pill(root, "Back", new Vector2(Left + backWidth * 0.5f, FooterY), new Vector2(backWidth, PillHeight), "Back",
-                 () => ShowHandStep(null));
-            Pill(root, "Close", new Vector2(Inner * 0.5f - closeWidth * 0.5f, FooterY),
-                 new Vector2(closeWidth, PillHeight), "Close", Close);
-        }
-
-        /// <summary>A full-size holder, so the list and the hand step swap as one.</summary>
-        private GameObject View(string name)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(transform, false);
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
-            return go;
-        }
-
-        private RowView BuildRow(Transform root, int slot)
-        {
-            float y = RowsTop - slot * RowPitch;
-            GlassPanel glass = Glass(root, $"Row_{slot}", GlassStyle.Row, new Vector2(0f, y), new Vector2(Inner, RowHeight), RowDepth);
-            GlassButton button = MakeButton(glass, RowFill, () => OnRow(slot));
-
-            var view = new RowView { Button = button };
-            view.Title = Text(glass.transform, "Title", 20f, _primary, TextAlignmentOptions.TopLeft,
-                              new Vector2(-Inner * 0.5f + 16f, RowHeight * 0.5f - 4f), Inner - 32f, true);
-            view.Title.overflowMode = TextOverflowModes.Ellipsis;
-            view.Detail = Text(glass.transform, "Detail", 14f, _secondary, TextAlignmentOptions.TopLeft,
-                               new Vector2(-Inner * 0.5f + 16f, RowHeight * 0.5f - 28f), Inner - 32f);
-            view.Detail.overflowMode = TextOverflowModes.Ellipsis;
-
-            // Level with the title, at the row's right end.
-            GlassPanel tag = Glass(glass.transform, "YourSong", GlassStyle.Pill,
-                                   new Vector2(Inner * 0.5f - 16f - TagWidth * 0.5f, RowHeight * 0.5f - 4f - 12f),
-                                   new Vector2(TagWidth, TagHeight), PillDepth);
-            tag.SetSortingOrder(OrderPill);
-            tag.SetTint(YourSongFill);
-            Text(tag.transform, "Label", 13f, _primary, TextAlignmentOptions.Center,
-                 new Vector2(-TagWidth * 0.5f, 9.1f), TagWidth, true).text = "Your song";
-            view.OwnTag = tag.gameObject;
-            return view;
-        }
-
-        private GlassButton Pill(Transform parent, string name, Vector2 centre, Vector2 size, string label, Action onClick,
-                                 float fontSize = 18f)
-        {
-            GlassPanel glass = Glass(parent, name, GlassStyle.Pill, centre, size, PillDepth);
-            glass.SetSortingOrder(OrderPill);
-            Text(glass.transform, "Label", fontSize, _primary, TextAlignmentOptions.Center,
-                 new Vector2(-size.x * 0.5f, fontSize * 0.7f), size.x, true).text = label;
-            return MakeButton(glass, ButtonFill, onClick);
-        }
-
-        private static GlassButton MakeButton(GlassPanel glass, Color fill, Action onClick)
-        {
-            var button = glass.gameObject.AddComponent<Button>();
-            button.onClick.AddListener(() => onClick());
-            var glassButton = glass.gameObject.AddComponent<GlassButton>();
-            glassButton.Init(fill);
-            return glassButton;
-        }
-
-        private GlassPanel Glass(Transform parent, string name, GlassStyle style, Vector2 centre, Vector2 size, float depth)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(parent, false);
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = size;
-            rt.anchoredPosition = centre;
-            var glass = go.AddComponent<GlassPanel>();
-            glass.Init(glassMaterial, tokens, style, Vector2.zero, depth);
-            glass.SetSortingOrder(OrderRow);
-            return glass;
-        }
-
-        private TextMeshProUGUI Text(Transform parent, string name, float fontSize, Color colour, TextAlignmentOptions align,
-                                     Vector2 topLeft, float width, bool bold = false)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(parent, false);
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0f, 1f);
-            rt.sizeDelta = new Vector2(width, fontSize * 1.4f);
-            rt.anchoredPosition = topLeft;
-            var t = go.AddComponent<TextMeshProUGUI>();
-            if (font != null) t.font = font;
-            if (textMaterial != null) t.fontSharedMaterial = textMaterial;
-            t.fontSize = fontSize;
-            t.color = colour;
-            t.alignment = align;
-            t.textWrappingMode = TextWrappingModes.NoWrap;
-            t.raycastTarget = false;
-            if (bold) t.fontStyle = FontStyles.Bold;
-            return t;
+            if (TryGetComponent(out GlassPanel glass)) glass.SetSortingOrder(GlassLayout.SortingOrder(GlassStyle.Panel));
+            _view = new SongPickerView(new GlassBuilder(Style), (RectTransform)transform);
+            _view.RowPressed += OnRow;
+            _view.PagePressed += OnPage;
+            _view.ClosePressed += Close;
+            _view.HandPressed += OnHand;
+            _view.BackPressed += () => ShowHandStep(null);
         }
 
 #if UNITY_EDITOR
         // For the song check: the same buttons a player presses.
 
-        public IReadOnlyList<GlassButton> RowButtonsForCheck()
-        {
-            var list = new List<GlassButton>();
-            foreach (RowView row in _rows) list.Add(row.Button);
-            return list;
-        }
+        public IReadOnlyList<GlassButton> RowButtonsForCheck() => _view.RowButtons;
 
         /// <summary>After a song's row: presses a hand. False if no hand was asked for.</summary>
         public bool PressHandForCheck(PracticeHand hand)
         {
             if (_pending == null) return false;
-            (hand == PracticeHand.Left ? _leftHand : hand == PracticeHand.Both ? _bothHands : _rightHand).Press();
+            _view.HandButton(hand == PracticeHand.Left || hand == PracticeHand.Both ? hand : PracticeHand.Right).Press();
             return true;
         }
 
@@ -436,7 +236,7 @@ namespace PianoGlass.UI
                 if (rows[i].Title.IndexOf(titlePart, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 _page = i / SongLibrary.RowsPerPage;
                 Fill();
-                GlassButton button = _rows[i % SongLibrary.RowsPerPage].Button;
+                GlassButton button = _view.RowButtons[i % SongLibrary.RowsPerPage];
                 if (!button.Button.interactable) return false;
                 button.Press();
                 return true;
