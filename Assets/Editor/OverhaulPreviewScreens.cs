@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using PianoGlass.Song;
+using PianoGlass.Scoring;
 using PianoGlass.UI;
 using UnityEditor;
 using UnityEngine;
@@ -37,6 +38,11 @@ namespace PianoGlass.EditorTools
             ("02c-status-strip-setup-app", new Vector3(0f, 0f, -0.75f), k => AppStrip(k, 3)),
             ("03-results-card", new Vector3(0f, 0f, -0.95f), k => Results(k, true)),
             ("04-results-more-info", new Vector3(0.0f, 0f, -1.25f), ResultsWithDetails),
+            ("03-results-card-app", new Vector3(0f, 0f, -0.95f), k => AppResults(k, ResultsSamples.BothHandsLeftWeak, false, 0f)),
+            ("03b-results-card-8-bars-app", new Vector3(0f, 0f, -0.95f), k => AppResults(k, ResultsSamples.EightBars, false, 0f)),
+            ("03c-results-card-mastered-app", new Vector3(0f, 0f, -0.95f), k => AppResults(k, ResultsSamples.PerfectMastered, false, 0f)),
+            ("04-results-more-info-app", new Vector3(0f, 0f, -1.25f), k => AppResults(k, ResultsSamples.EightBars, true, -0.19f)),
+            ("04b-results-more-info-97-bars-app", new Vector3(0f, 0f, -1.25f), k => AppResults(k, ResultsSamples.NinetySevenBars, true, -0.19f)),
             ("05-song-picker", new Vector3(0f, 0f, -0.95f), SongList),
             ("05-song-picker-app", new Vector3(0f, 0f, -0.95f), k => AppSongPicker(k, false)),
             ("06-which-hand", new Vector3(0f, 0f, -0.95f), WhichHand),
@@ -202,6 +208,21 @@ namespace PianoGlass.EditorTools
             k.Button(root, new Vector2(-(bw + 10f), by), new Vector2(bw, 46f), "Retry", true, free: true);
             k.Button(root, new Vector2(0f, by), new Vector2(bw, 46f), "Songs", free: true);
             k.Button(root, new Vector2(bw + 10f, by), new Vector2(bw, 46f), "More info", free: true);
+        }
+
+        /// <summary>The app's real results card (ResultsCardView), filled from
+        /// one of the samples, with More info open or shut.</summary>
+        private static void AppResults(Kit k, string sample, bool open, float x)
+        {
+            RectTransform canvas = k.Canvas(new Vector3(x, 0.03f, 0f), new Vector2(ResultsCardView.W, ResultsCardView.H));
+            var view = new ResultsCardView(k.Builder, canvas);
+            ResultsSummary s = ResultsSamples.Summary(sample, true);
+            view.Fill(s, "E8B86D", "66ADF2");
+            view.SetSuggestion(s.Suggestion);
+            view.SetRings(i => s.Groups[i].IsWeakest);
+            view.Details.SetInstant(open);
+            view.SetMoreInfo(open);
+            view.TickPetals(10f);
         }
 
         /// <summary>Picture 22's feel with a few shapes, not hundreds: soft
