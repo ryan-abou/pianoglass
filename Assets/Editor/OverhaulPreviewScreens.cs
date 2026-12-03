@@ -47,6 +47,7 @@ namespace PianoGlass.EditorTools
             string variant = GlassPreview.Arg("-previewVariant") ?? "dense";
             string only = GlassPreview.Arg("-previewOnly");
             Kit.StrongTextShadow = variant != "today";
+            Kit.WideHalo = variant.EndsWith("+halo");
             foreach (string backdrop in Backdrops())
                 foreach (var screen in Screens)
                 {
@@ -210,6 +211,9 @@ namespace PianoGlass.EditorTools
                 float cx = -inner * 0.5f + inner / 4f * (i + 0.5f);
                 k.Text(root, $"<b>{counts[i]}</b>", 19f, k.Primary, new Vector2(cx, y + 9f), Anchor.Centre, 80f);
                 k.Text(root, names[i], 12f, k.Secondary, new Vector2(cx, y - 13f), Anchor.Centre, 80f);
+                if (i > 0)
+                    k.Glass(root, GlassStyle.Pill, new Vector2(cx - inner / 8f, y), new Vector2(1f, 34f), 1f,
+                            new Color(1f, 1f, 1f, 0.22f), true, order: 3);
             }
 
             y -= 52f;
