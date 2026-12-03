@@ -128,6 +128,11 @@ namespace PianoGlass.UI
             _view.PassthroughPressed += () => { if (_overlayInput != null) _overlayInput.TogglePassthrough(); };
             _view.ChecklistPressed += PianoGlass.DevTools.DevOverlayController.ToggleChecklistFromMenu;
             _view.RecordingPressed += PianoGlass.DevTools.DevOverlayController.ToggleRecordingFromMenu;
+            _view.SetupAgainPressed += () =>
+            {
+                Close();
+                FirstRunSetup.RunAgain();
+            };
 #endif
 
             // Look

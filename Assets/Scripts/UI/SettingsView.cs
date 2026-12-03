@@ -44,7 +44,7 @@ namespace PianoGlass.UI
         {
             SettingsPage.Play => HeaderH + Section + RowH * 4f + Section + 40f + Section + 26f + Pad,
             SettingsPage.Keys => HeaderH + Section + 40f + 10f + 40f + 8f + 40f + Section + 40f * 3f + 16f +
-                                 (dev ? Section + 40f : 0f) + Pad,
+                                 (dev ? Section + 40f + 8f + 40f : 0f) + Pad,
             SettingsPage.Look => HeaderH + Section + 40f + Section + RowH * 5f + 10f + RowH + Section + 40f + Pad,
             SettingsPage.Colour => SubHeaderH + RingArea + Section + 40f + Pad,
             _ => SubHeaderH + Section + RowH * NoteColours.Presets.Length + 22f + Pad,
@@ -67,7 +67,7 @@ namespace PianoGlass.UI
         public event Action CalibratePressed, LooksRightPressed, MiddleCPressed, ClearNudgePressed;
         public event Action<Vector3Int> NudgePressed;
         public event Action<int> TurnPressed;
-        public event Action PassthroughPressed, ChecklistPressed, RecordingPressed;
+        public event Action PassthroughPressed, ChecklistPressed, RecordingPressed, SetupAgainPressed;
         public event Action<NoteColourSlot> ColourRowPressed;
         public event Action PresetsPressed, PutPanelsBackPressed, BackToLookPressed;
         public event Action<float> HueDragged;
@@ -329,6 +329,8 @@ namespace PianoGlass.UI
                 Label(root, ref y, "Testing  ·  development builds only");
                 Buttons(root, ref y, 40f, 13.5f, ("Passthrough", () => PassthroughPressed?.Invoke()),
                         ("Checklist", () => ChecklistPressed?.Invoke()), ("Recording", () => RecordingPressed?.Invoke()));
+                y -= 8f;
+                Buttons(root, ref y, 40f, 13.5f, ("Run setup again", () => SetupAgainPressed?.Invoke()));
             }
         }
 
