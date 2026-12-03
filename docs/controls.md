@@ -107,19 +107,24 @@ asked for while waiting opens in front of you after the recenter.
 | Control | Without controllers | Where |
 |---|---|---|
 | Play / pause, restart | Song panel buttons (left end of the keyboard) | `SongPanel` |
-| Tempo −/+, metronome, wait mode, memory fade | Song panel buttons, only while stopped or paused | `SongPanel` |
+| Tempo −/+, metronome, wait mode, memory fade | Song panel: the round − and + on the tempo bar, then the Metronome, Wait mode and Fade chips. Only while stopped or paused (their labels fade while a song plays) | `SongPanel` |
 | Songs, hand switch | Song panel "Songs", then poke the picker | `SongPanel`, `SongPicker` |
-| Settings | Song panel "Settings": shown in the song panel's place | `SettingsPanel` |
-| Calibrate | Settings "Calibrate", then pick up the right controller: touch the middle of the front edge of A0, then C8, with its tip and pull the trigger (about 1 mm; the sideways part of the learned offset is not kept, since it is only where along the edge the tip went). Backup with no controller: press and hold A0 and C8 at their front edges with one index finger (about 1 cm; the keys are levelled afterwards) | `OvrCalibrationInput`, `HandCalibration` |
-| Looks right | Settings "Looks right" | `SettingsPanel` |
-| Middle C fix | Settings "Middle C fix", then touch the middle of the front edge of Middle C with the right controller's tip and pull the trigger. Controller only since 2026-11-21: by hand it moved the keys 12-19 mm by itself | `OvrCalibrationInput` |
-| Nudge, turn, clear nudge | Settings nudge pad: 2 mm or 0.2 deg per poke, saved each time | `SettingsPanel` |
-| Display mode | Settings "Display" | `SettingsPanel` |
+| Settings | Song panel "Settings": shown in the song panel's place, three tabs (Play, Keys, Look). The top edge stays put when you change tab; "Done" closes it | `SettingsPanel` |
+| What shows while playing | Settings, Play tab: switches for Accuracy, Combo (on at first), Score and Hit words (off at first), saved | `SettingsPanel`, `PlayDisplay` |
+| Metronome volume | Settings, Play tab: a 5-step slider, saved. Step 4 is the old loudness | `SettingsPanel`, `Metronome` |
+| Calibrate | Settings, Keys tab, "Calibrate", then pick up the right controller: touch the middle of the front edge of A0, then C8, with its tip and pull the trigger (about 1 mm; the sideways part of the learned offset is not kept, since it is only where along the edge the tip went). Backup with no controller: press and hold A0 and C8 at their front edges with one index finger (about 1 cm; the keys are levelled afterwards) | `OvrCalibrationInput`, `HandCalibration` |
+| Looks right | Settings, Keys tab, "Looks right" (lit while the keys wait for it) | `SettingsPanel` |
+| Middle C fix | Settings, Keys tab, "Middle C fix", then touch the middle of the front edge of Middle C with the right controller's tip and pull the trigger. Controller only since 2026-11-21: by hand it moved the keys 12-19 mm by itself | `OvrCalibrationInput` |
+| Nudge, turn, clear nudge | Settings, Keys tab: the nudge pad is laid out as seen from the bench (Further at the top, Nearer at the bottom, Left/Right in the middle, Turn in the top corners, Down/Up in the bottom ones), 2 mm or 0.2 deg per poke, saved each time; "Clear nudge" next to Middle C fix | `SettingsPanel` |
+| Display mode | Settings, Play tab, "Keys light up": All, Faint, Next notes, Edges (FullOverlay, Translucent, ActiveKeysOnly, EdgeMarkers), saved | `SettingsPanel` |
+| Menu glass | Settings, Look tab: Bright room (dense glass) or Dim room (lit glass), saved | `SettingsPanel`, `GlassTokens` |
+| Note colours (#10) | Settings, Look tab: tap a colour (left hand, right hand, correct, wrong, missed), then drag the knob round the colour ring and pick Soft, Normal or Bold. Drag with a fingertip touching the ring, the controller ray with the right trigger held, or the mouse in the editor. Notes change as you drag; saved when you let go. Similar colours are allowed: small dots outside the ring show where your other colours are. Missed always uses faded colours | `SettingsPanel`, `NoteColours` |
+| Note colour presets | Settings, Look tab, "Start from a preset": Classic, Ocean, Sunset, Forest, Colour-blind safe. Sets all five colours at once | `SettingsPanel`, `NoteColours` |
 | Move or tilt a panel | Pinch it and move your hand, or point at it from afar and pinch its glass. With a controller: ray on its glass, hold the right trigger | `PanelGrabber` |
 | Press a button out of reach | Point at it (a ray shows) and pinch | `PanelGrabber` |
-| Put every panel back | Settings "Reset panels" | `GrabbablePanel` |
+| Put every panel back | Settings, Look tab, "Put panels back" | `GrabbablePanel` |
 | Recenter (the keys a piano width off at launch, #17) | Look at your palm, pinch and hold | Quest system gesture |
-| Passthrough, test checklist, recording mode (development builds) | Settings buttons | `SettingsPanel` |
+| Passthrough, test checklist, recording mode (development builds) | Settings, Keys tab, the "Testing" row | `SettingsPanel` |
 
 A key press only counts as a calibration touch while hands are tracked, so a
 controller tip that presses a key never counts twice. Hand touches learn their
