@@ -31,9 +31,9 @@ them. Tempo, metronome, wait mode and memory fade are song panel buttons only.
 | Play / pause | A | `OvrSongTransport` | |
 | Restart from the top and play | left Y | `OvrSongTransport`, `SongTransport` | Also how a practice loop is left; the song panel's Restart does the same. Not while the left grip is held (that Y is recording mode's) |
 | Start a practice loop | right controller ray + right trigger on the results card's "Loop bars" button | `ResultsCard` → `PracticeLoop` | The button shows when a bar is under 75%: that bar, and a neighbour under 90% |
-| Choose bars to loop | right controller ray + right trigger on a bar pill | `ResultsCard`, `BarSelection` | One pill, then another for a range; the suggestion's button becomes "Loop bars 3–5". The same pill again, alone, clears it |
+| Choose bars to loop | right controller ray + right trigger on a bar pill in More info | `ResultsCard`, `BarSelection` | The bar pills moved into More info in the overhaul (2026-12-03). One pill, then another for a range; the suggestion's button becomes "Loop bars 3–5". The same pill again, alone, clears it |
 | Press a results card button (Retry, Songs, More/Less info, the suggestion's button) | right controller ray + right trigger | `OvrUiPointer`, `GlassButton` | Stopgap until hand poke (Phase 4). The ray shows only while a button is pressable, or on a panel's glass; the trigger goes to calibration unless the ray is on a button or a panel |
-| Open the song picker | right controller ray + right trigger on the results card's Songs button | `ResultsCard` → `SongPicker` | The picker also opens by itself at launch, once the keys are placed |
+| Open the song picker | right controller ray + right trigger on the results card's Songs button | `ResultsCard` → `SongPicker` | The picker also opens by itself at launch, once the keys are placed (after the first-time setup, on a first launch) |
 | Pick a song | right controller ray + right trigger on a picker row | `SongPicker` → `CurrentSong` | Then the hand (next row), unless the song's hands are unknown: then it loads at once with All notes. Loads stopped at the top; press play as usual. Greyed rows can't be pressed. Songs from your own Songs folder have a "Your song" tag (#40) |
 | Choose which hand to practice | right controller ray + right trigger on Left, Right or Both in the picker's "Which hand?" step, after a song (#39) | `SongPicker` | The last choice is lit. Both: every note scored, each in its own hand's colour (#11). Back returns to the list |
 | Next or previous page of songs | right controller ray + right trigger on Prev or Next | `SongPicker` | Five songs a page. Only there when there are more than five |
@@ -104,6 +104,16 @@ Until the launch recenter is done (#17), no panel shows at all, only the
 recenter banner: before it they would all be a piano width off. A checklist
 asked for while waiting opens in front of you after the recenter.
 
+On the first launch the **first-time setup** (#43, 2026-12-03) comes up in front
+of you, one step a screen, poked or pressed with the ray: the room's light (Bright
+or Dim, which picks the menu glass), how you will play (With my piano, or Without
+a piano for no-piano mode), placing the keys ("Start" steps the panel aside for the
+usual calibration below; keys placed on an earlier launch offer "Next" or "Place
+again"), and a first song ("Pick a song" opens the song list). Back goes one step
+back. While a step is on show, a trigger pull never counts as a calibration touch,
+and the status strip, the song list and the Connect popup wait for it. It shows
+once; development builds can run it again from Settings.
+
 | Control | Without controllers | Where |
 |---|---|---|
 | Play / pause, restart | Song panel buttons (left end of the keyboard) | `SongPanel` |
@@ -125,6 +135,8 @@ asked for while waiting opens in front of you after the recenter.
 | Put every panel back | Settings, Look tab, "Put panels back" | `GrabbablePanel` |
 | Recenter (the keys a piano width off at launch, #17) | Look at your palm, pinch and hold | Quest system gesture |
 | Passthrough, test checklist, recording mode (development builds) | Settings, Keys tab, the "Testing" row | `SettingsPanel` |
+| Run the first-time setup again (development builds) | Settings, Keys tab, "Run setup again" under the Testing row | `SettingsPanel`, `FirstRunSetup` |
+| Results card | Retry, Songs and More info under the card; the suggestion's button on it. More info (Less info to shut it) holds the bar pills to choose bars to loop, the note counts, the timing spread and recent attempts | `ResultsCard` |
 
 A key press only counts as a calibration touch while hands are tracked, so a
 controller tip that presses a key never counts twice. Hand touches learn their
