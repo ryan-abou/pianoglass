@@ -27,6 +27,7 @@ project. Add a word the first time it comes up.
 - **gh**: GitHub's command-line tool, so GitHub jobs can be done from the terminal instead of the website. PianoGlass example: moving a card on the project board to Doing with `gh project item-edit`.
 - **GitHub release**: a page on the repo that holds a finished APK for people to download, labelled with a version number. PianoGlass example: the README's install steps point to it.
 - **hand tracking**: the headset's cameras following your hands and fingers, so you can use the app without holding controllers. PianoGlass example: with the controllers down, your index fingertip pokes the song panel's buttons and presses A0 and C8 to calibrate.
+- **hue**: where a colour sits on the rainbow, as an angle round a circle. PianoGlass example: dragging the knob round the colour ring changes a note colour's hue; Soft, Normal and Bold change how strong it is.
 - **importer**: editor code that tells Unity how to read a file type it doesn't understand on its own. PianoGlass example: the `.mid` importer turns each song file into an asset that ships inside the APK.
 - **input focus**: whether the system is letting the app read the controllers right now. PianoGlass example: opening the Meta menu takes it away; holding the button to recenter didn't, in the round 13 logs.
 - **issue**: a numbered to-do or bug report on GitHub, like a ticket. PianoGlass example: "#1 MIDI file loading" is an issue with a card on the project board.
@@ -65,6 +66,7 @@ project. Add a word the first time it comes up.
 - **tag**: a name stuck on one commit so you can find it again, like a bookmark. PianoGlass example: `milestone-slice-playable` marks the first version where a song could be played.
 - **tempo map**: the list of where every beat of a song falls in seconds, worked out once from the MIDI file. PianoGlass example: it keeps bar lines on the notes in a song that slows down part-way.
 - **test**: a small piece of code that checks another piece of code gives the right answer. PianoGlass example: 727 tests check things like the scoring and calibration maths without opening the headset.
+- **texture**: a picture the graphics chip paints onto a surface. PianoGlass example: the colour ring is a texture the app paints in code when Settings opens, so it needs no new shader.
 - **tick**: the small step of time a MIDI file counts in, a slice of one beat. PianoGlass example: the Minuet file uses 480 ticks per beat.
 - **tokens**: the named look settings (colours, sizes, glow) every panel reads from one place. PianoGlass example: `GlassTokens.asset` holds how dark the glass is, so a tuning round changes one file.
 - **track**: one strand of a MIDI file, usually one staff of the sheet music. PianoGlass example: the Minuet file has a "Right Hand" track and a "Left Hand" track.
