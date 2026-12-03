@@ -19,6 +19,7 @@ project. Add a word the first time it comes up.
 - **depth buffer**: a hidden "how far away" number for every pixel, so nearer things hide farther ones. PianoGlass example: the real controller is only a camera picture, so it writes nothing there and can't hide the glow.
 - **depth sensor**: a part of the headset that measures how far away things are, like a tape measure for the whole room at once. PianoGlass example: the Quest 3 has one, but PianoGlass doesn't use it to hide notes behind your hands.
 - **development build**: a build with extra debugging and test tools turned on, a bit slower. PianoGlass example: `.\build.ps1 -Development` turns on anchored calibration and the in-headset checklist, and runs about 69 to 72 fps.
+- **draw order**: which see-through thing the headset paints first; the one painted last ends up on top. PianoGlass example: a colour swatch has to be painted after its panel, or the panel's glass dims it.
 - **EditMode tests**: tests that run inside the Unity editor without pressing Play or using the headset. PianoGlass example: 727 of them run in about a minute while the editor window is closed.
 - **fork**: your own copy of someone else's GitHub repo, made with one button. PianoGlass example: anyone can fork `ryan-abou/pianoglass` to look at it, but with no license they can't legally reuse the code.
 - **frame rate**: how many pictures a second the headset draws. PianoGlass example: the Quest 3 should hold 72 a second; `VrApi FPS=` lines in logcat show the real number.
@@ -31,6 +32,7 @@ project. Add a word the first time it comes up.
 - **JSON**: a text format for saving data as labels and values, like a filled-in form. PianoGlass example: every attempt you play is saved on the headset as a `.json` file with your accuracy and timing.
 - **keystore**: a secret file that signs the APK, like a wax seal proving it came from you. PianoGlass example: an update only installs over the old app if both were signed with the same keystore.
 - **license**: a file in a repo that says what other people may do with the code. PianoGlass example: the repo has none, so the code is all rights reserved.
+- **linear light**: brightness counted the way light really adds up, not the way the screen stores it. PianoGlass example: the Quest adds the app to the room in linear light, so a half-dark glass barely darkens a white wall.
 - **logcat**: the headset's running diary of messages from every app. PianoGlass example: `adb logcat -s Unity` shows lines like `[AnchorFlow] verify error x/y/z mm`.
 - **manifest.json**: the project's shopping list of packages and which version of each to get. PianoGlass example: `Packages/manifest.json` says to use Meta XR SDK version 205.0.0.
 - **median**: the middle value once a list is put in order, so one wild value can't drag it the way it drags an average. PianoGlass example: a hand calibration touch is the median of the fingertip's frames while the key is held.
@@ -41,6 +43,7 @@ project. Add a word the first time it comes up.
 - **occlusion**: a real thing hiding a virtual thing that is behind it. PianoGlass example: without it, a note slab draws on top of your hand even when your hand is in front.
 - **package**: a ready-made add-on that someone else wrote, so you don't have to. PianoGlass example: the Meta XR SDK is the package that lets the app talk to the Quest.
 - **packages-lock.json**: the receipt for the shopping list, showing exactly what Unity actually got, including the packages that other packages need. PianoGlass example: after removing two packages from `manifest.json`, Unity removed their 17 lines from this file by itself.
+- **partial class**: one class written across two or more files. PianoGlass example: `OverhaulPreview` keeps its tools in one file and the screen layouts in `OverhaulPreviewScreens.cs`.
 - **passthrough**: the headset's cameras showing you the real room, so virtual things can sit on top of it. PianoGlass example: you see your real piano through passthrough, in colour on the Quest 3 and black and white on the Quest 2.
 - **persistentDataPath**: the app's own private folder on the headset, where it can read and write without asking permission. PianoGlass example: attempt files go there, and your own songs go in its `Songs` folder.
 - **Play Mode**: running the app inside the Unity Editor on the PC, without the headset. PianoGlass example: the song check runs in Play Mode and prints `[SongCheck] PASS` in the Console.
@@ -58,6 +61,7 @@ project. Add a word the first time it comes up.
 - **tempo map**: the list of where every beat of a song falls in seconds, worked out once from the MIDI file. PianoGlass example: it keeps bar lines on the notes in a song that slows down part-way.
 - **test**: a small piece of code that checks another piece of code gives the right answer. PianoGlass example: 727 tests check things like the scoring and calibration maths without opening the headset.
 - **tick**: the small step of time a MIDI file counts in, a slice of one beat. PianoGlass example: the Minuet file uses 480 ticks per beat.
+- **tokens**: the named look settings (colours, sizes, glow) every panel reads from one place. PianoGlass example: `GlassTokens.asset` holds how dark the glass is, so a tuning round changes one file.
 - **track**: one strand of a MIDI file, usually one staff of the sheet music. PianoGlass example: the Minuet file has a "Right Hand" track and a "Left Hand" track.
 - **usability study**: watching real people use the app to see what is clear and what isn't. PianoGlass example: 5 people each try Full Feedback and Display-Only and fill in a survey after each.
 - **version number**: a label like 0.1.0 that grows with each release (big change, new feature, bug fix). PianoGlass example: the app is 0.1.0 in Unity's Player settings.
