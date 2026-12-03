@@ -8,6 +8,22 @@ namespace PianoGlass.Tests.EditMode
         // ---- The popup ------------------------------------------------------
 
         [Test]
+        public void SetupsWithoutAPianoSkipsThePopup()
+        {
+            var f = new PianoConnectionFlow();
+            f.Tick(0.0, false, false);
+            f.ChooseNoPiano();
+            Assert.IsTrue(f.NoPiano);
+            f.Tick(10.0, false, false);
+            Assert.AreEqual(PianoPopup.None, f.Popup, "no Connect popup after choosing it in setup");
+
+            var plugged = new PianoConnectionFlow();
+            plugged.Tick(0.0, true, false);
+            plugged.ChooseNoPiano();
+            Assert.IsFalse(plugged.NoPiano, "a keyboard already plugged in wins");
+        }
+
+        [Test]
         public void AKeyboardThatOpensAtLaunchNeverShowsThePopup()
         {
             var f = new PianoConnectionFlow();

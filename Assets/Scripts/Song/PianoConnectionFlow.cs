@@ -94,6 +94,16 @@ namespace PianoGlass.Song
             return action;
         }
 
+        /// <summary>"Without a piano" in the first-time setup (#43): no-piano
+        /// mode straight away, as Continue does, with no popup first. A
+        /// keyboard already plugged in wins: it is how the app hears you.</summary>
+        public void ChooseNoPiano()
+        {
+            if (Connected) return;
+            NoPiano = true;
+            if (Popup == PianoPopup.Connect) Popup = PianoPopup.None;
+        }
+
         /// <summary>The popup's button was pressed.</summary>
         public PianoFlowAction Press()
         {
