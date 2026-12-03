@@ -7,6 +7,7 @@ project. Add a word the first time it comes up.
 - **anchor**: a spot in the room the headset remembers, so the app can pin things to it, like a pushpin on a corkboard. PianoGlass example: the keyboard is saved relative to an anchor, so it comes back on the piano after a relaunch.
 - **APK**: the single app file that gets installed on the headset, like an installer on a PC. PianoGlass example: `Builds\PianoGlass.apk` (about 61 MB), put on the Quest with `adb install -r`.
 - **back-face culling**: the graphics chip skipping the back side of a surface, since you normally can't see it. PianoGlass example: the Meta button glow's top disappears when the controller is flipped over.
+- **baseline**: the invisible line letters sit on; a g or y hangs below it. PianoGlass example: "wrong notes" and "missed notes" on the results card now share one baseline, so they line up.
 - **batchmode**: running Unity with no window, from a command. PianoGlass example: the tests and `[SongCheck] PASS` both run this way while the editor is closed.
 - **billboard**: a flat picture that turns every frame to face your eyes, like a sunflower following the sun. PianoGlass example: the soft halo around the Meta button glow.
 - **branch**: a separate copy of the work where changes can be tried without touching the safe version. PianoGlass example: `drop-template-packages` holds the package removal until it passes on the headset, while `main` stays the version that works.
@@ -45,6 +46,7 @@ project. Add a word the first time it comes up.
 - **packages-lock.json**: the receipt for the shopping list, showing exactly what Unity actually got, including the packages that other packages need. PianoGlass example: after removing two packages from `manifest.json`, Unity removed their 17 lines from this file by itself.
 - **partial class**: one class written across two or more files. PianoGlass example: `OverhaulPreview` keeps its tools in one file and the screen layouts in `OverhaulPreviewScreens.cs`.
 - **passthrough**: the headset's cameras showing you the real room, so virtual things can sit on top of it. PianoGlass example: you see your real piano through passthrough, in colour on the Quest 3 and black and white on the Quest 2.
+- **padding**: the empty space between a panel's edge and what is inside it. PianoGlass example: the setup panels keep 22 mm on every side, so Back sits as far from the bottom edge as from the left.
 - **Passthrough Camera API**: Meta's way for an app to see the headset's camera pictures of the room, after the player says yes to a popup. PianoGlass example: after the study, an "Auto" glass could use it to measure how bright the room is behind each menu.
 - **persistentDataPath**: the app's own private folder on the headset, where it can read and write without asking permission. PianoGlass example: attempt files go there, and your own songs go in its `Songs` folder.
 - **Play Mode**: running the app inside the Unity Editor on the PC, without the headset. PianoGlass example: the song check runs in Play Mode and prints `[SongCheck] PASS` in the Console.
