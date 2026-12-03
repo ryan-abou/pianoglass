@@ -24,6 +24,47 @@ namespace PianoGlass.UI
         public static readonly Color Divider = new Color(1f, 1f, 1f, 0.22f);
         public static readonly Color ListDivider = new Color(1f, 1f, 1f, 0.18f);
 
+        /// <summary>A panel of its own: a hidden world-space canvas
+        /// <paramref name="size"/> mm, its glass exactly that size (the old
+        /// Canvas() adds 12 mm all round, which the new layouts' padding
+        /// already counts).</summary>
+        public RectTransform Panel(Transform parent, string name, Vector2 size)
+        {
+            RectTransform rt = Canvas(parent, name, size);
+            var glass = rt.GetComponent<GlassPanel>();
+            glass.Init(GlassMaterial, Tokens, GlassStyle.Panel, Vector2.zero, 2f * Mm);
+            glass.SetSortingOrder(GlassLayout.SortingOrder(GlassStyle.Panel));
+            return rt;
+        }
+
+        /// <summary>A new-style button usable or locked, and lit when on: the
+        /// pill layer's tint at rest, LitFill and a bold label on. A locked
+        /// button fades its label (a grey fill alone barely shows on glass),
+        /// and keeps a faint light if it is on, so a locked metronome still
+        /// reads as on.</summary>
+        public void SetPill(GlassButton button, bool usable, bool on = false)
+        {
+            button.Button.interactable = usable;
+            Color lit = LitFill;
+            if (!usable) lit.a *= 0.5f;
+            button.SetFill(on ? lit : usable ? PillFill : GreyedFill);
+            SetLabel(button, usable, on);
+        }
+
+        /// <summary>A button's label: faded while it can't be pressed, bold when on.</summary>
+        public static void SetLabel(GlassButton button, bool usable, bool bold)
+        {
+            var label = button.GetComponentInChildren<TMP_Text>(true);
+            if (label == null) return;
+            Color c = label.color;
+            c.a = usable ? 1f : LockedTextAlpha;
+            label.color = c;
+            label.fontStyle = bold ? label.fontStyle | FontStyles.Bold : label.fontStyle & ~FontStyles.Bold;
+        }
+
+        /// <summary>How much of a locked button's label shows.</summary>
+        public const float LockedTextAlpha = 0.35f;
+
         /// <summary>One glass surface, centred at <paramref name="centre"/>
         /// (mm), <paramref name="depthMm"/> behind the canvas.</summary>
         public GlassPanel Glass(Transform parent, GlassStyle style, Vector2 centre, Vector2 size, float depthMm,
