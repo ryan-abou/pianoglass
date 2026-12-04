@@ -117,9 +117,10 @@ namespace PianoGlass.Scoring
 
         /// <summary>The song list's "best" (overhaul, 2026-12-02): each song's
         /// highest accuracy, keyed by title (what attempts are saved under).
-        /// Whole songs played through in normal mode only: a loop is a few
-        /// bars and wait mode never lets a note go by, so neither is a score
-        /// for the song. Any hand and tempo. A song never finished is missing.</summary>
+        /// Whole songs played through in normal mode at full speed or faster
+        /// only: a loop is a few bars, wait mode never lets a note go by, and
+        /// a slowed-down run is practice (Ryan, round 18), so none of them is
+        /// a score for the song. Any hand. A song never finished is missing.</summary>
         public static Dictionary<string, double> BestBySong(IEnumerable<AttemptRecord> all)
         {
             var best = new Dictionary<string, double>();
@@ -128,6 +129,7 @@ namespace PianoGlass.Scoring
             {
                 if (p == null || p.song == null || p.outcome != AttemptRecord.Completed || p.IsLoop) continue;
                 if ((p.mode ?? AttemptRecord.Continuous) != AttemptRecord.Continuous) continue;
+                if (TempoStep.ToPercent((float)p.tempo) < SuggestionPicker.FullTempoPercent) continue;
                 if (!best.TryGetValue(p.song, out double b) || p.accuracy > b) best[p.song] = p.accuracy;
             }
             return best;

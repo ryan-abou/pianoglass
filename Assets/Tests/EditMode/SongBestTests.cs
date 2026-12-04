@@ -10,10 +10,10 @@ namespace PianoGlass.Tests.EditMode
 
         private static AttemptRecord Rec(string song, double accuracy, string outcome = AttemptRecord.Completed,
                                          string mode = AttemptRecord.Continuous, int loopFrom = AttemptRecord.NoLoop,
-                                         int loopTo = AttemptRecord.NoLoop) =>
+                                         int loopTo = AttemptRecord.NoLoop, double tempo = 1.0) =>
             new AttemptRecord
             {
-                song = song, accuracy = accuracy, outcome = outcome, mode = mode,
+                song = song, accuracy = accuracy, outcome = outcome, mode = mode, tempo = tempo,
                 loopFromBar = loopFrom, loopToBar = loopTo, startedUtc = "2026-12-02T10:00:00Z",
             };
 
@@ -39,6 +39,21 @@ namespace PianoGlass.Tests.EditMode
                 Rec(Twinkle, 98, outcome: AttemptRecord.Abandoned),
             });
             Assert.AreEqual(70.0, best[Twinkle], 1e-9);
+        }
+
+        [Test]
+        public void OnlyFullSpeedOrFasterCounts()
+        {
+            var best = AttemptHistory.BestBySong(new[]
+            {
+                Rec(Twinkle, 80),
+                Rec(Twinkle, 99, tempo: 0.5),
+                Rec(Twinkle, 97, tempo: 0.95),
+                Rec(Twinkle, 85, tempo: 1.1),
+                Rec(Ode, 100, tempo: 0.75),
+            });
+            Assert.AreEqual(85.0, best[Twinkle], 1e-9, "faster than full speed counts, slower doesn't");
+            Assert.IsFalse(best.ContainsKey(Ode), "only slowed-down runs: a dash");
         }
 
         [Test]
