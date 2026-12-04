@@ -32,7 +32,7 @@ namespace PianoGlass.EditorTools
         // Glass variants
         // ------------------------------------------------------------------
 
-        public static readonly string[] Variants = { "dense", "lit", "clear", "balanced" };
+        public static readonly string[] Variants = { "dense", "lit", "clear", "balanced", "airy" };
 
         /// <summary>The token set for a variant. "dense" and "lit" are the
         /// shipped asset in a bright and a dim room (exactly what ships, and
@@ -48,6 +48,7 @@ namespace PianoGlass.EditorTools
             // destroyed and GlassPanel.Apply silently falls back to defaults.
             t.hideFlags = HideFlags.HideAndDontSave;
             if (name == "today" || name == "dense" || name == "lit") return t;
+            if (name == "airy") return Airy(t);
 
             float body = name == "clearest" ? 0.15f : name == "clear" ? 0.30f : name == "dense" ? 0.76f : 0.50f;
             float milk = name == "clearest" ? 0.32f : name == "clear" ? 0.30f : name == "dense" ? 0.16f : 0.22f;
@@ -82,6 +83,32 @@ namespace PianoGlass.EditorTools
             t.shadowDrop = 0.005f;
             t.textPrimary = GlassTokens.Hex("#F4F6F8");
             t.textSecondary = GlassTokens.Hex("#D3D9E0");
+            return t;
+        }
+
+        /// <summary>Round 18's "clean, crisp, airy" try, with no camera (so no
+        /// real blur of the room): a lighter, cooler body that covers less,
+        /// a brighter rim and top glint that read as a cut glass edge, a soft
+        /// sheen down the face, and a faint colour fringe at the edge.</summary>
+        private static GlassTokens Airy(GlassTokens t)
+        {
+            t.panel = new GlassLayer
+            {
+                tint = new Color(0.30f, 0.33f, 0.38f, 0.58f),
+                cornerRadius = 0.030f, bevelWidth = 0.012f, bevelLight = 0.75f, topGlow = 0.12f,
+                edgeMilk = 0.26f, rimLight = 1.8f, glint = 3.4f, innerShadow = 0.12f, shadow = 0.18f,
+            };
+            t.panelDim = t.panel;
+            t.row.tint = new Color(0.70f, 0.74f, 0.80f, 0.14f);
+            t.row.rimLight = 0.6f;
+            t.row.glint = 0.9f;
+            t.pill.rimLight = 0.9f;
+            t.pill.glint = 1.3f;
+            t.hairlineColor = new Color(1f, 1f, 1f, 0.80f);
+            t.sheenStrength = 0.07f;
+            t.fresnelStrength = 0.22f;
+            t.chromaStrength = 0.12f;
+            t.glintPower = 5f;
             return t;
         }
 

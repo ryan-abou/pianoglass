@@ -88,7 +88,7 @@ namespace PianoGlass.EditorTools
             foreach (string backdrop in Backdrops())
                 foreach (var screen in Screens)
                 {
-                    if (!string.IsNullOrEmpty(only) && !screen.Name.Contains(only)) continue;
+                    if (!string.IsNullOrEmpty(only) && !System.Array.Exists(only.Split(';'), o => screen.Name.Contains(o))) continue;
                     var k = new Kit(Variant(variant), screen.Camera);
                     screen.Draw(k);
                     k.Capture(backdrop, Path.Combine(output, $"{screen.Name}-{Slug(backdrop)}.png"));
@@ -258,7 +258,7 @@ namespace PianoGlass.EditorTools
             ResultsSummary s = ResultsSamples.Summary(sample, true);
             view.Fill(s, "E8B86D", "66ADF2");
             view.SetSuggestion(s.Suggestion);
-            view.SetRings(i => s.Groups[i].IsWeakest);
+            view.SetRings(i => false); // only bars the player taps get a ring (round 18)
             view.Details.SetInstant(open);
             view.SetMoreInfo(open);
             view.TickPetals(10f);
