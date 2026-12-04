@@ -176,7 +176,9 @@ namespace PianoGlass.Scoring
         }
 
         private void ApplyRings() =>
-            _view.SetRings(i => _selection.IsEmpty ? _groups[i].IsWeakest : _selection.Contains(i));
+            // Only bars the player picked: a ring on the weakest before any
+            // tap read as already chosen (round 18). The suggestion still names them.
+            _view.SetRings(i => _selection.Contains(i));
 
         /// <summary>A bar pill pressed: choose it, or put the suggestion back
         /// if that cleared the choice.</summary>
@@ -207,10 +209,10 @@ namespace PianoGlass.Scoring
         public static bool StatusShown { get; private set; } = true;
 
         private bool PickerUp => picker != null && picker.IsShowing;
-
-        private bool CalibrationNeedsPlayer =>
         /// <summary>A piano popup takes the middle spot (round 18): the card waits under it.</summary>
         private bool _popupWas;
+
+        private bool CalibrationNeedsPlayer =>
             (calibration != null && calibration.NeedsPlayer) || (tip != null && tip.IsBusy);
 
         /// <summary>Who is on show: the card, or the status panel. Only acts

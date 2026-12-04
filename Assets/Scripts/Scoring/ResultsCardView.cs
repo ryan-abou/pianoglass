@@ -74,6 +74,13 @@ namespace PianoGlass.Scoring
         private readonly List<GameObject> _barParts = new List<GameObject>(), _recentParts = new List<GameObject>();
         private readonly List<GameObject> _rings = new List<GameObject>();
         private readonly List<TextMeshProUGUI> _barPercents = new List<TextMeshProUGUI>();
+        /// <summary>More info's contents, and the sections under the bars:
+        /// a second row of bar pills pushes them down and the panel grows.</summary>
+        private RectTransform _infoContent;
+        private RectTransform[] _underBars;
+        /// <summary>Bar pills: at most this many a row; a second row below.</summary>
+        private const int PillsARow = 8;
+        private const float PillH = 34f, PillRowPitch = 40f, BarRowExtra = 28f;
 
         /// <summary>Opens and closes More info.</summary>
         public DetailsPanelTransition Details { get; }
@@ -195,7 +202,7 @@ namespace PianoGlass.Scoring
             ((RectTransform)_suggestion.transform).sizeDelta = new Vector2(textW, 15f * 2.4f);
         }
 
-        /// <summary>The ringed bar pills: the chosen ones, or the weakest.</summary>
+        /// <summary>The ringed bar pills: the ones the player chose.</summary>
         public void SetRings(Func<int, bool> ringed)
         {
             for (int i = 0; i < _rings.Count; i++)
@@ -265,16 +272,18 @@ namespace PianoGlass.Scoring
             // Before the card's glass, so it stays behind it while tucked.
             glass.SetSortingOrder(GlassLayout.SortingOrder(GlassStyle.Panel) - 1);
 
-            g.Label(rt, "<b>More info</b>", 20f, g.Primary, new Vector2(InfoLeft, InfoTop - 22f), GlassAnchor.TopLeft, 200f);
-            noteTotal = g.Label(rt, "", 13f, g.Secondary, new Vector2(-InfoLeft, InfoTop - 36f), GlassAnchor.Right, 120f);
+            RectTransform content = Container(rt, "Content");
+            _infoContent = content;
+            g.Label(content, "<b>More info</b>", 20f, g.Primary, new Vector2(InfoLeft, InfoTop - 22f), GlassAnchor.TopLeft, 200f);
+            noteTotal = g.Label(content, "", 13f, g.Secondary, new Vector2(-InfoLeft, InfoTop - 36f), GlassAnchor.Right, 120f);
 
             // Bars
-            RectTransform barSection = Section(rt, "Bars");
-            g.Label(barSection, "Bars  ·  tap to loop them", 12.5f, g.Secondary, new Vector2(InfoLeft, BarsY), GlassAnchor.Left, 300f);
+            RectTransform barSection = Section(content, "Bars");
+            g.Label(barSection, "Bars  ·  tap one or two to loop them", 12.5f, g.Secondary, new Vector2(InfoLeft, BarsY), GlassAnchor.Left, 300f);
             bars = Container(barSection, "Pills");
 
             // Notes, with lines between like the card's stat row.
-            RectTransform notes = Section(rt, "Notes");
+            RectTransform notes = Section(content, "Notes");
             g.Glass(notes, GlassStyle.Row, new Vector2(0f, NotesY), new Vector2(InfoInner, 56f), 1.4f, name: "NotesRow");
             for (int i = 0; i < 4; i++)
             {
@@ -284,7 +293,7 @@ namespace PianoGlass.Scoring
             }
 
             // Timing: the chart starts and ends exactly at the content edges.
-            RectTransform timing = Section(rt, "Timing");
+            RectTransform timing = Section(content, "Timing");
             g.Label(timing, "Timing", 12.5f, g.Secondary, new Vector2(InfoLeft, TimingY), GlassAnchor.Left, 150f);
             average = g.Label(timing, "", 13f, g.Primary, new Vector2(-InfoLeft, TimingY), GlassAnchor.Right, 200f);
             float bw = (InfoInner + SpreadGap) / TimingSpread.Bins;
@@ -302,7 +311,8 @@ namespace PianoGlass.Scoring
                                   g.Secondary, new Vector2(0f, SpreadBase + SpreadTall * 0.5f - 6f), GlassAnchor.Centre, InfoInner, 40f);
 
             // Recent attempts
-            RectTransform attempts = Section(rt, "Recent");
+            RectTransform attempts = Section(content, "Recent");
+            _underBars = new[] { notes, timing, attempts };
             g.Label(attempts, "Recent attempts", 12.5f, g.Secondary, new Vector2(InfoLeft, RecentY), GlassAnchor.Left, 200f);
             trend = g.Label(attempts, "", 12.5f, g.Secondary, new Vector2(-InfoLeft, RecentY), GlassAnchor.Right, 180f);
             onlyOne = g.Label(attempts, "Play again to start tracking your progress", 13f, g.Secondary,
@@ -320,7 +330,7 @@ namespace PianoGlass.Scoring
         private void FillInfo(ResultsSummary s)
         {
             _noteTotal.text = ResultsCardText.NoteTotal(s.TotalNotes);
-            FillBars(s.Groups);
+            SetInfoExtra(FillBars(s.Groups) > 1 ? BarRowExtra : 0f);
 
             ResultCell[] notes = ResultsCardText.Notes(s);
             float pitch = InfoInner / notes.Length;
@@ -340,6 +350,9 @@ namespace PianoGlass.Scoring
             }
 
             _average.text = ResultsCardText.Average(s);
+            _waitTiming.gameObject.SetActive(s.IsWaitMode);
+            foreach (GameObject l in _spreadLabels) l.SetActive(!s.IsWaitMode);
+            foreach (GlassPanel bar in _spread) bar.gameObject.SetActive(!s.IsWaitMode);
             int max = 1;
             foreach (int c in s.Histogram) max = Mathf.Max(max, c);
             for (int i = 0; i < TimingSpread.Bins; i++)
@@ -350,58 +363,75 @@ namespace PianoGlass.Scoring
                 rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, SpreadBase + h * 0.5f);
             }
 
-            _waitTiming.gameObject.SetActive(s.IsWaitMode);
-            foreach (GameObject l in _spreadLabels) l.SetActive(!s.IsWaitMode);
-            foreach (GlassPanel bar in _spread) bar.gameObject.SetActive(!s.IsWaitMode);
             FillRecent(s);
         }
 
-        private void FillBars(IReadOnlyList<BarGroup> groups)
+        /// <summary>More info this much taller, growing downward: its top stays
+        /// level with the card's.</summary>
+        private void SetInfoExtra(float extra)
+        {
+            _info.sizeDelta = new Vector2(InfoW, InfoH + extra);
+            _infoContent.anchoredPosition = new Vector2(0f, extra * 0.5f);
+            foreach (RectTransform section in _underBars) section.anchoredPosition = new Vector2(0f, -extra);
+            float y = Top - InfoTop - extra * 0.5f;
+            Details.Move(new Vector2(W * 0.5f + Gap, y), new Vector2(W * 0.5f - InfoW * 0.92f, y));
+            GlassPanel glass = _info.GetComponent<GlassPanel>();
+            if (glass != null) glass.RebuildNow();
+        }
+
+        /// <summary>The bar pills, each named by its bars ("5–8") with its
+        /// worst bar's accuracy under (round 18: "1, 5, 9" read as bars
+        /// 2-4 gone missing). Up to 8 a row; more go in two even rows.</summary>
+        /// <returns>How many rows.</returns>
+        private int FillBars(IReadOnlyList<BarGroup> groups)
         {
             Clear(_barParts);
             _rings.Clear();
             _barPercents.Clear();
             int n = groups?.Count ?? 0;
-            if (n == 0) return;
+            if (n == 0) return 1;
 
-            float pitch = InfoInner / n, py = BarsY - 28f;
-            float numberSize = n > 10 ? 10f : 12f, percentSize = n > 10 ? 9.5f : 11f;
+            int rows = n > PillsARow ? 2 : 1;
+            int perRow = (n + rows - 1) / rows;
+            float pitch = InfoInner / perRow;
+            float rangeSize = perRow > 6 ? 10.5f : 12f;
             for (int i = 0; i < n; i++)
             {
                 BarGroup b = groups[i];
-                float cx = InfoLeft + pitch * (i + 0.5f);
-                GameObject ring = _g.Glass(_bars, GlassStyle.Pill, new Vector2(cx, py), new Vector2(pitch - 2f, 32f), 1.2f, Ring,
+                int row = i / perRow, col = i % perRow;
+                float cx = InfoLeft + pitch * (col + 0.5f), py = BarsY - 30f - row * PillRowPitch;
+                GameObject ring = _g.Glass(_bars, GlassStyle.Pill, new Vector2(cx, py), new Vector2(pitch - 2f, PillH + 6f), 1.2f, Ring,
                                            order: 3, name: $"Ring_{b.FirstBar}").gameObject;
                 _rings.Add(ring);
                 _barParts.Add(ring);
+                _barPercents.Add(null);
 
-                var size = new Vector2(Mathf.Max(6f, pitch - 8f), 24f);
-                string number = $"<b>{b.FirstBar}</b>";
+                var size = new Vector2(Mathf.Max(6f, pitch - 8f), PillH);
+                string range = b.FirstBar == b.LastBar ? $"{b.FirstBar}" : $"{b.FirstBar}–{b.LastBar}";
+                TextMeshProUGUI label;
                 if (b.HasNotes)
                 {
                     int index = i;
                     Color tint = BarGrouping.Ramp(b.WorstAccuracy);
                     tint.a = 0.80f;
                     GlassButton pill = _g.Button(_bars, new Vector2(cx, py), size, "", () => PillPressed?.Invoke(index),
-                                                 out TextMeshProUGUI label, false, numberSize, 4);
+                                                 out label, false, rangeSize, 4);
                     pill.SetFill(tint);
-                    Dark(label, number);
+                    Dark(label, $"<b>{range}</b>\n<size=82%>{ResultsCardText.BarPercent(b.WorstAccuracy, perRow)}</size>");
                     _barParts.Add(pill.gameObject);
-
-                    TextMeshProUGUI pct = _g.Label(_bars, ResultsCardText.BarPercent(b.WorstAccuracy, n), percentSize, _g.Secondary,
-                                                   new Vector2(cx, py - 24f), GlassAnchor.Centre, pitch);
-                    _barPercents.Add(pct);
-                    _barParts.Add(pct.gameObject);
                 }
                 else
                 {
                     GlassPanel pill = _g.Glass(_bars, GlassStyle.Pill, new Vector2(cx, py), size, 1f, Empty, order: 4, name: $"Pill_{b.FirstBar}");
-                    TextMeshProUGUI label = _g.Label(pill.transform, "", numberSize, _g.Secondary, Vector2.zero, GlassAnchor.Centre, size.x);
-                    label.text = number;
-                    _barPercents.Add(null);
+                    label = _g.Label(pill.transform, $"<b>{range}</b>", rangeSize, _g.Secondary, Vector2.zero, GlassAnchor.Centre, size.x);
                     _barParts.Add(pill.gameObject);
                 }
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.overflowMode = TextOverflowModes.Overflow;
+                label.lineSpacing = -18f;
+                label.rectTransform.sizeDelta = new Vector2(size.x, PillH);
             }
+            return rows;
         }
 
         private void FillRecent(ResultsSummary s)

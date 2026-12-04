@@ -49,6 +49,15 @@ namespace PianoGlass.Scoring
             SetInstant(false);
         }
 
+        /// <summary>New open and tucked spots (More info grew taller), keeping
+        /// whether it is open; a running animation heads for the new spot.</summary>
+        public void Move(Vector2 openPosition, Vector2 closedPosition)
+        {
+            _openPosition = openPosition;
+            _closedPosition = closedPosition;
+            if (_rect != null && _running == null) _rect.anchoredPosition = IsOpen ? openPosition : closedPosition;
+        }
+
         public void Toggle() => Set(!IsOpen);
 
         public void Set(bool open)
