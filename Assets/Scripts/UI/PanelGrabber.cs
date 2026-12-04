@@ -55,6 +55,9 @@ namespace PianoGlass.UI
             public PanelPose.Snap Snap;
             public int Losses;
             public GlassButton Hovered;
+            /// <summary>A drag control (the colour ring, a slider) pinched from
+            /// afar: it follows the hand ray until the fingers open.</summary>
+            public GlassButton Dragging;
             public LineRenderer Line;
         }
 
@@ -180,6 +183,12 @@ namespace PianoGlass.UI
             bool hasRay = tracked && hands.TryPointer(h, out ray);
             double now = Time.realtimeSinceStartupAsDouble;
 
+            if (s.Dragging != null)
+            {
+                Drag(s, tracked, hasRay, ray, gap, now);
+                return;
+            }
+
             if (s.Held != null)
             {
                 if (off || !s.Held.isActiveAndEnabled)
@@ -229,6 +238,16 @@ namespace PianoGlass.UI
                     s.Pinch.Release();
                     button.Press();
                     Debug.Log($"[Hands] pinched '{button.name}' from afar");
+                    if (button.Draggable)
+                    {
+                        // Round 18: a far pinch only tapped the colour ring.
+                        s.Dragging = button;
+                        s.Hold.Begin(gap, now);
+                        if (button.TryPlane(ray, out Vector3 at)) button.DragTo(at);
+                        SetHover(s, button);
+                        DrawRay(s, true, ray, Vector3.Distance(ray.origin, at), false);
+                        return;
+                    }
                 }
                 else
                 {
@@ -239,6 +258,30 @@ namespace PianoGlass.UI
 
             SetHover(s, s.Held == null ? button : null);
             DrawRay(s, hasRay && s.Held == null && far != null, ray, farDistance, false);
+        }
+
+        /// <summary>A far-pinched drag control follows the hand ray while the
+        /// pinch holds, judged by PinchHold as a held panel is.</summary>
+        private static void Drag(HandState s, bool tracked, bool hasRay, Ray ray, float gap, double now)
+        {
+            GlassButton d = s.Dragging;
+            PinchHold.Step step = d.IsPressable ? s.Hold.Update(tracked, gap, now, Time.unscaledDeltaTime) : PinchHold.Step.End;
+            if (step == PinchHold.Step.End)
+            {
+                s.Dragging = null;
+                d.EndDrag();
+                SetHover(s, null);
+                DrawRay(s, false, ray, 0f, false);
+                Debug.Log($"[Hands] let go of '{d.name}'");
+                return;
+            }
+            float distance = 0f;
+            if (step == PinchHold.Step.Hold && hasRay && d.TryPlane(ray, out Vector3 at))
+            {
+                d.DragTo(at);
+                distance = Vector3.Distance(ray.origin, at);
+            }
+            DrawRay(s, hasRay && distance > 0f, ray, distance, false);
         }
 
         /// <summary>The right controller: its ray on a panel's glass, the
