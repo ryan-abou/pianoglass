@@ -67,6 +67,10 @@ namespace PianoGlass.Scoring
         private readonly TextMeshProUGUI[] _noteValues = new TextMeshProUGUI[4], _noteLabels = new TextMeshProUGUI[4];
         private readonly GlassPanel[] _noteLines = new GlassPanel[4];
         private readonly GlassPanel[] _spread = new GlassPanel[TimingSpread.Bins];
+        /// <summary>The chart's early / on time / late, and the line that
+        /// takes the chart's place in wait mode (round 18).</summary>
+        private readonly List<GameObject> _spreadLabels = new List<GameObject>();
+        private TextMeshProUGUI _waitTiming;
         private readonly List<GameObject> _barParts = new List<GameObject>(), _recentParts = new List<GameObject>();
         private readonly List<GameObject> _rings = new List<GameObject>();
         private readonly List<TextMeshProUGUI> _barPercents = new List<TextMeshProUGUI>();
@@ -290,10 +294,12 @@ namespace PianoGlass.Scoring
                 _spread[i] = g.Glass(timing, GlassStyle.Row, new Vector2(InfoLeft + bw * i + (bw - SpreadGap) * 0.5f, SpreadBase + 1.5f),
                                      new Vector2(bw - SpreadGap, 3f), 1f, c, true, order: 3, radiusMm: 2f, name: $"Spread_{i}");
             }
-            g.Label(timing, "early", 11f, g.Secondary, new Vector2(InfoLeft, SpreadBase - 10f), GlassAnchor.Left, 60f);
-            g.Label(timing, "on time", 11f, g.Secondary,
-                    new Vector2(InfoLeft + bw * TimingSpread.CentreBin + (bw - SpreadGap) * 0.5f, SpreadBase - 10f), GlassAnchor.Centre, 60f);
-            g.Label(timing, "late", 11f, g.Secondary, new Vector2(-InfoLeft, SpreadBase - 10f), GlassAnchor.Right, 60f);
+            _spreadLabels.Add(g.Label(timing, "early", 11f, g.Secondary, new Vector2(InfoLeft, SpreadBase - 10f), GlassAnchor.Left, 60f).gameObject);
+            _spreadLabels.Add(g.Label(timing, "on time", 11f, g.Secondary,
+                    new Vector2(InfoLeft + bw * TimingSpread.CentreBin + (bw - SpreadGap) * 0.5f, SpreadBase - 10f), GlassAnchor.Centre, 60f).gameObject);
+            _spreadLabels.Add(g.Label(timing, "late", 11f, g.Secondary, new Vector2(-InfoLeft, SpreadBase - 10f), GlassAnchor.Right, 60f).gameObject);
+            _waitTiming = g.Label(timing, "In wait mode the song waits for you,\nso timing isn't scored. Only the notes are.", 13f,
+                                  g.Secondary, new Vector2(0f, SpreadBase + SpreadTall * 0.5f - 6f), GlassAnchor.Centre, InfoInner, 40f);
 
             // Recent attempts
             RectTransform attempts = Section(rt, "Recent");
@@ -344,6 +350,9 @@ namespace PianoGlass.Scoring
                 rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, SpreadBase + h * 0.5f);
             }
 
+            _waitTiming.gameObject.SetActive(s.IsWaitMode);
+            foreach (GameObject l in _spreadLabels) l.SetActive(!s.IsWaitMode);
+            foreach (GlassPanel bar in _spread) bar.gameObject.SetActive(!s.IsWaitMode);
             FillRecent(s);
         }
 

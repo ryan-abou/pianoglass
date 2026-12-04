@@ -120,7 +120,7 @@ namespace PianoGlass.Scoring
             s.TotalNotes = current.perfect + current.great + current.good + current.miss + current.correct;
 
             s.Histogram = TimingSpread.Histogram(s.IsWaitMode ? null : current.notes);
-            s.AverageTimingText = s.IsWaitMode ? "pitch only" : "avg " + s.TimingText;
+            s.AverageTimingText = s.IsWaitMode ? "wait mode" : "avg " + s.TimingText;
             s.TimingDirection = s.IsWaitMode || current.notesHit <= 0 || Math.Abs(current.meanErrorMs) <= TimingSpread.OnBeatMs
                 ? 0 : current.meanErrorMs > 0 ? 1 : -1;
 
