@@ -16,13 +16,12 @@ namespace PianoGlass.UI
     /// strip, the song list and the Connect popup wait. "Start" on the keys
     /// step hands over to the usual calibration with its prompts; once the
     /// keys are placed and confirmed the setup comes back for the last step.
-    /// It appears in front of the player and stays put. Builds itself after
+    /// It comes up centred over the keys (PanelSpots) and stays put; a far
+    /// pinch presses its tiles, as on every other panel. Builds itself after
     /// the scene loads; no scene change. Logs as "[Setup]".
     /// </summary>
     public sealed class FirstRunSetup : MonoBehaviour
     {
-        private const float Distance = 0.85f, Drop = 0.10f;
-
         /// <summary>A setup step is on show: the panels that share the space wait.</summary>
         public static bool Showing { get; private set; }
         /// <summary>The setup is not finished yet (it may be out of the way while placing the keys).</summary>
@@ -71,6 +70,9 @@ namespace PianoGlass.UI
         {
             _canvas = g.Panel(transform, "SetupCanvas", new Vector2(SetupView.W, SetupView.H));
             _canvas.GetComponent<Canvas>().sortingOrder = 30; // under the piano popup (40)
+            // Out of finger reach: hands press it with a far pinch, which only
+            // aims at movable panels (round 18). Moved, never saved.
+            GrabbablePanel.Add(_canvas.gameObject, null, _calibration);
             _view = new SetupView(g, _canvas);
             _view.SetRoom(GlassTokens.Room == RoomLight.Dim);
             _view.RoomPicked += dim =>
@@ -141,7 +143,7 @@ namespace PianoGlass.UI
             }
             if (!_shown)
             {
-                PlaceInFront();
+                PanelSpots.Centre(_canvas, _calibration);
                 _shown = true;
             }
 
@@ -164,20 +166,6 @@ namespace PianoGlass.UI
                 _connected = connected;
                 _view.SetConnected(connected);
             }
-        }
-
-        /// <summary>When it comes up: in front, a little below the eyes, upright.</summary>
-        private void PlaceInFront()
-        {
-            Camera head = Camera.main;
-            if (head == null) return;
-            Vector3 forward = head.transform.forward;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 1e-4f) forward = Vector3.forward;
-            forward.Normalize();
-            Vector3 pos = head.transform.position + forward * Distance + Vector3.down * Drop;
-            // A canvas is read from behind its +Z: +Z points away from the player.
-            _canvas.SetPositionAndRotation(pos, Quaternion.LookRotation(forward, Vector3.up));
         }
 
 #if UNITY_EDITOR

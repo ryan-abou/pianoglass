@@ -196,7 +196,8 @@ namespace PianoGlass.Scoring
         private void Update()
         {
             if (IsShowing) _view.TickPetals(Time.unscaledTime - _shownAt);
-            if (_hasResult || PickerUp != _pickerWasUp || LaunchResync.WaitingForRecenter != _recenterWas)
+            if (_hasResult || PickerUp != _pickerWasUp || LaunchResync.WaitingForRecenter != _recenterWas ||
+                PianoConnectionPanel.Showing != _popupWas)
                 ApplyVisibility();
         }
 
@@ -208,6 +209,8 @@ namespace PianoGlass.Scoring
         private bool PickerUp => picker != null && picker.IsShowing;
 
         private bool CalibrationNeedsPlayer =>
+        /// <summary>A piano popup takes the middle spot (round 18): the card waits under it.</summary>
+        private bool _popupWas;
             (calibration != null && calibration.NeedsPlayer) || (tip != null && tip.IsBusy);
 
         /// <summary>Who is on show: the card, or the status panel. Only acts
@@ -220,7 +223,9 @@ namespace PianoGlass.Scoring
             // keys, and every panel placed on them, are a piano width off.
             bool waiting = LaunchResync.WaitingForRecenter;
             _recenterWas = waiting;
-            bool card = _hasResult && !CalibrationNeedsPlayer && !pickerUp && !waiting;
+            bool popup = PianoConnectionPanel.Showing;
+            _popupWas = popup;
+            bool card = _hasResult && !CalibrationNeedsPlayer && !pickerUp && !waiting && !popup;
             bool status = !card && !pickerUp && !waiting;
             StatusShown = status;
             if (!card && _details != null)

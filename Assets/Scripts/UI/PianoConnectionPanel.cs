@@ -23,7 +23,6 @@ namespace PianoGlass.UI
     /// </summary>
     public sealed class PianoConnectionPanel : MonoBehaviour
     {
-        private const float Distance = 0.75f, Drop = 0.12f;
 
         private readonly PianoConnectionFlow _flow = new PianoConnectionFlow();
         private SongTransport _transport;
@@ -71,6 +70,8 @@ namespace PianoGlass.UI
         private void Build(GlassBuilder g)
         {
             _canvas = g.Panel(transform, "PianoPopupCanvas", new Vector2(PianoPopupView.W, PianoPopupView.MinH));
+            // A far pinch presses its button, as on every other panel (round 18).
+            GrabbablePanel.Add(_canvas.gameObject, null, _calibration);
             _canvas.GetComponent<Canvas>().sortingOrder = 40; // over the other glass
             _view = new PianoPopupView(g, _canvas);
             _view.Pressed += OnPressed;
@@ -99,7 +100,7 @@ namespace PianoGlass.UI
             PianoPopup show = _flow.Popup == PianoPopup.Connect && (!keysReady || FirstRunSetup.Active) ? PianoPopup.None : _flow.Popup;
             if (show == _shown) return;
 
-            if (show != PianoPopup.None && _shown == PianoPopup.None) PlaceInFront();
+            if (show != PianoPopup.None && _shown == PianoPopup.None) PanelSpots.Centre(_canvas, _calibration);
             _shown = show;
             Showing = show != PianoPopup.None;
             _canvas.gameObject.SetActive(show != PianoPopup.None);
@@ -118,18 +119,5 @@ namespace PianoGlass.UI
             if (action == PianoFlowAction.ResumeSong) _transport.ResumeAfterPopup();
         }
 
-        /// <summary>Once, when it comes up: in front, a little below the eyes, upright.</summary>
-        private void PlaceInFront()
-        {
-            Camera head = Camera.main;
-            if (head == null) return;
-            Vector3 forward = head.transform.forward;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 1e-4f) forward = Vector3.forward;
-            forward.Normalize();
-            Vector3 pos = head.transform.position + forward * Distance + Vector3.down * Drop;
-            // A canvas is read from behind its +Z: +Z points away from the player.
-            _canvas.SetPositionAndRotation(pos, Quaternion.LookRotation(forward, Vector3.up));
-        }
     }
 }

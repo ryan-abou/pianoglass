@@ -101,7 +101,8 @@ namespace PianoGlass.UI
             if (SongPlaying) _wantOpen = false;
 
             // Not before a launch recenter (#17): it would show a piano width off.
-            bool show = _wantOpen && !CalibrationNeedsPlayer && !LaunchResync.WaitingForRecenter && !FirstRunSetup.Active;
+            bool show = _wantOpen && !CalibrationNeedsPlayer && !LaunchResync.WaitingForRecenter && !FirstRunSetup.Active &&
+                        !PianoConnectionPanel.Showing;
             if (show == _shown) return;
 
             if (show) Refresh();
