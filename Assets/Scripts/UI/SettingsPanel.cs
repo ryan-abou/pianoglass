@@ -115,7 +115,13 @@ namespace PianoGlass.UI
             {
                 if (_highlighter != null) _highlighter.SetDisplayMode((PianoKeyHighlighter.DisplayMode)i);
             };
-            _view.VolumeChosen += i => { if (_metronome != null) _metronome.SetVolumeStep(i); };
+            _view.VolumeMoved += v => { if (_metronome != null) _metronome.SetVolumeLevel(v, false); };
+            _view.VolumeChosen += v =>
+            {
+                if (_metronome == null) return;
+                _metronome.SetVolumeLevel(v);
+                Debug.Log($"[Settings] metronome volume {v:0.0} of 4");
+            };
 
             // Keys
             _view.CalibratePressed += () => _calibration.Recalibrate();
@@ -188,7 +194,7 @@ namespace PianoGlass.UI
             var stats = new bool[4];
             for (int i = 0; i < stats.Length; i++) stats[i] = PlayDisplay.IsOn((PlayStat)i);
             int display = _highlighter != null ? (int)_highlighter.Mode : 0;
-            int volume = _metronome != null ? _metronome.VolumeStep : Metronome.DefaultVolumeStep;
+            float volume = _metronome != null ? _metronome.VolumeLevel : Metronome.DefaultVolumeStep;
             _view.FillPlay(stats, display, volume);
         }
 

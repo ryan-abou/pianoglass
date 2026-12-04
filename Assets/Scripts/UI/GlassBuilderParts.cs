@@ -263,26 +263,42 @@ namespace PianoGlass.UI
             return view;
         }
 
-        /// <summary>Picture 01's dotted slider: a track, step dots, a knob;
-        /// each step is pressable.</summary>
+        /// <summary>Picture 01's dotted slider: a track, step dots, a knob.
+        /// One drag area over the whole track (round 18: each step was its
+        /// own button, so the knob jumped, and the hovered step lit up as a
+        /// fat shadow). The knob follows the finger, the ray or the mouse
+        /// anywhere along it; the dots mark the old steps.</summary>
         public sealed class Steps
         {
             public RectTransform Knob;
+            public RectTransform Track;
             public GameObject[] Dots;
             internal float Start, Pitch, Y;
-            public int Value { get; private set; }
+            /// <summary>0 to steps - 1, anywhere in between.</summary>
+            public float Value { get; private set; }
 
-            public void Set(int value)
+            public void Set(float value)
             {
-                Value = Mathf.Clamp(value, 0, Dots.Length - 1);
+                Value = Mathf.Clamp(value, 0f, Dots.Length - 1);
                 Knob.anchoredPosition = new Vector2(Start + Value * Pitch, Y);
-                for (int i = 0; i < Dots.Length; i++) Dots[i].SetActive(i != Value);
+                // A dot under the knob would show through its glass.
+                for (int i = 0; i < Dots.Length; i++) Dots[i].SetActive(Mathf.Abs(i - Value) * Pitch > 12f);
+            }
+
+            /// <summary>The value at a world point on the track.</summary>
+            public float At(Vector3 world)
+            {
+                float x = ((RectTransform)Track.parent).InverseTransformPoint(world).x;
+                return (x - Start) / Pitch;
             }
         }
 
-        public Steps Slider(Transform parent, Vector2 centre, float width, int steps, int value, Action<int> chosen)
+        /// <param name="changed">Each move while dragging.</param>
+        /// <param name="chosen">Let go: the value to keep.</param>
+        public Steps Slider(Transform parent, Vector2 centre, float width, int steps, float value,
+                            Action<float> changed, Action<float> chosen)
         {
-            Glass(parent, GlassStyle.Pill, centre, new Vector2(width, 26f), 1f, order: 2, name: "Slider");
+            GlassPanel track = Glass(parent, GlassStyle.Pill, centre, new Vector2(width, 26f), 1f, order: 2, name: "Slider");
             var view = new Steps
             {
                 Dots = new GameObject[steps],
@@ -291,21 +307,24 @@ namespace PianoGlass.UI
                 Y = centre.y,
             };
             for (int i = 0; i < steps; i++)
-            {
-                int index = i;
-                var at = new Vector2(view.Start + i * view.Pitch, centre.y);
-                GlassPanel hit = Glass(parent, GlassStyle.Pill, at, new Vector2(view.Pitch, 26f), 1f,
-                                       new Color(1f, 1f, 1f, 0f), plain: true, order: 3, name: $"Step_{i}");
-                view.Dots[i] = Glass(hit.transform, GlassStyle.Pill, Vector2.zero, new Vector2(5f, 5f), 0.8f,
+                view.Dots[i] = Glass(parent, GlassStyle.Pill, new Vector2(view.Start + i * view.Pitch, centre.y), new Vector2(5f, 5f), 0.8f,
                                      new Color(1f, 1f, 1f, 0.45f), plain: true, order: 3, name: "Dot").gameObject;
-                var button = hit.gameObject.AddComponent<Button>();
-                button.onClick.AddListener(() =>
-                {
-                    view.Set(index);
-                    chosen?.Invoke(index);
-                });
-                hit.gameObject.AddComponent<GlassButton>().Init(new Color(1f, 1f, 1f, 0f));
-            }
+
+            // The drag area: the track plus a margin, so a finger a little
+            // off it still catches it. A drag control never lights on hover.
+            GlassPanel hit = Glass(parent, GlassStyle.Pill, centre, new Vector2(width + 16f, 40f), 1f,
+                                   new Color(1f, 1f, 1f, 0f), plain: true, order: 3, name: "SliderHit");
+            view.Track = (RectTransform)hit.transform;
+            hit.gameObject.AddComponent<Button>();
+            GlassButton drag = hit.gameObject.AddComponent<GlassButton>();
+            drag.Init(new Color(1f, 1f, 1f, 0f));
+            drag.Dragged = world =>
+            {
+                view.Set(view.At(world));
+                changed?.Invoke(view.Value);
+            };
+            drag.DragEnded = () => chosen?.Invoke(view.Value);
+
             view.Knob = (RectTransform)Glass(parent, GlassStyle.Pill, centre, new Vector2(22f, 22f), 0.6f, Knob,
                                              order: 4, name: "Knob").transform;
             view.Set(value);

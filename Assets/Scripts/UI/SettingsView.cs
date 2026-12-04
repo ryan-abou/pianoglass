@@ -63,7 +63,9 @@ namespace PianoGlass.UI
         public event Action DonePressed;
         public event Action<SettingsPage> PageShown;
         public event Action<PlayStat, bool> StatChanged;
-        public event Action<int> DisplayChosen, VolumeChosen, RoomChosen, StrengthChosen, PresetChosen;
+        public event Action<int> DisplayChosen, RoomChosen, StrengthChosen, PresetChosen;
+        /// <summary>The volume slider: moved (still dragging), then let go.</summary>
+        public event Action<float> VolumeMoved, VolumeChosen;
         public event Action CalibratePressed, LooksRightPressed, MiddleCPressed, ClearNudgePressed;
         public event Action<Vector3Int> NudgePressed;
         public event Action<int> TurnPressed;
@@ -277,10 +279,11 @@ namespace PianoGlass.UI
             y -= 40f;
 
             Label(root, ref y, "Metronome volume");
-            _volume = _g.Slider(root, new Vector2(0f, y - 13f), Inner, 5, 3, i => VolumeChosen?.Invoke(i));
+            _volume = _g.Slider(root, new Vector2(0f, y - 13f), Inner, 5, 3f, v => VolumeMoved?.Invoke(v),
+                                v => VolumeChosen?.Invoke(v));
         }
 
-        public void FillPlay(bool[] stats, int display, int volume)
+        public void FillPlay(bool[] stats, int display, float volume)
         {
             for (int i = 0; i < _stats.Length; i++) _stats[i].Set(stats[i]);
             _display.Set(display);
