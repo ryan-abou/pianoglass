@@ -94,8 +94,9 @@ namespace PianoGlass.UI
             _settings = g.Button(root, new Vector2(0f, Next(SettingsH)), new Vector2(Inner, SettingsH), "Settings",
                                  () => SettingsPressed?.Invoke(), out _, fontSize: 15f);
 
-            // The grab bar: a pinch near the panel moves it (PanelGrabber), and
-            // this says where. Inside its 30 mm reach.
+            // The grab bar: the one place a pinch or the controller picks the
+            // panel up (PanelGrabber, round 18). GrabbablePanel uses this one
+            // and draws the same bar under every other panel.
             g.Glass(root, GlassStyle.Panel, new Vector2(0f, -top - 20f), new Vector2(90f, 10f), 1f, GrabBar,
                     order: 0, radiusMm: 5f, name: "GrabBar");
         }

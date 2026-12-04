@@ -74,6 +74,7 @@ namespace PianoGlass.UI
         private Vector4 _edgeGlow;
 
         public GlassTokens Tokens => tokens;
+        public Material Material => glassMaterial;
         public GlassStyle Style => style;
 
         /// <summary>The snap glow per edge (x left, y right, z bottom, w top),
