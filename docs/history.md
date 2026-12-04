@@ -2,6 +2,33 @@
 
 Batch plans, round results and the state of the project as CLAUDE.md said it, moved out word for word on 2026-11-07. Calibration rounds are in `docs/calibration-rounds.md`.
 
+## Visual overhaul, round 18 (2026-12-03): 5 pass, 3 fail
+
+First headset round of the overhaul (`visual-overhaul`, development build). Passed:
+the first-time setup, combo and best combo, the white wall and dark corner with both
+glass choices, unplugging mid-song, and Run setup again. Failed, and what was done
+(round 19 checks it):
+
+- Hands could not press the setup: it came up 0.85 m in front of the head, out of
+  reach, and a far pinch only aims at movable panels. The setup and the piano popup
+  now come up centred over the keys and take a far pinch; the test info panel and the
+  results card step aside for them.
+- A pressed song row sprang back to where it was built (the list's centre), on top of
+  another row. Fixed in `GlassButton`.
+- The colour ring and the slider could not be dragged with a far pinch: it only
+  tapped. A far pinch on a drag control now holds on until the fingers open, and the
+  slider is one smooth drag area (its hovered steps showed as a fat shadow).
+- A pinch that just missed a button moved the panel. Panels now move only by the grab
+  bar under each one (picture 04's bar, now on every panel).
+- Ryan's other notes, all done: the song list's best counts only full-speed runs
+  outside wait mode; More info says wait mode doesn't score timing; no bar is ringed
+  until tapped, and pills show their bar range in up to two rows; note colours fade
+  over 220 ms; the resume count rolls the highway in, with the notes already played
+  hidden.
+- The glass doesn't look airy enough. A real blur of the room needs camera access,
+  which stays off until after P5. An "airy" try (lighter, brighter edges) was rendered
+  for Ryan to choose; it costs some contrast on a white wall.
+
 ## Batches I and J, rounds 11-17 (2026-11-21 to 2026-11-22): merged 2026-12-01
 
 Release builds, one per round. The APKs and checklists are in

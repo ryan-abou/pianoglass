@@ -10,6 +10,7 @@ project. Add a word the first time it comes up.
 - **baseline**: the invisible line letters sit on; a g or y hangs below it. PianoGlass example: "wrong notes" and "missed notes" on the results card now share one baseline, so they line up.
 - **batchmode**: running Unity with no window, from a command. PianoGlass example: the tests and `[SongCheck] PASS` both run this way while the editor is closed.
 - **billboard**: a flat picture that turns every frame to face your eyes, like a sunflower following the sun. PianoGlass example: the soft halo around the Meta button glow.
+- **blur**: smearing what is behind a surface so it goes soft, like frosted bathroom glass. PianoGlass example: Liquid Glass would blur the room behind a panel, but the app can't see the room until camera access is allowed after P5.
 - **branch**: a separate copy of the work where changes can be tried without touching the safe version. PianoGlass example: `drop-template-packages` holds the package removal until it passes on the headset, while `main` stays the version that works.
 - **build**: turning the Unity project into an app the headset can run. PianoGlass example: `.\build.ps1` makes the APK and takes about 6 to 12 minutes.
 - **calibration bias**: the steady extra shift the app adds after every fresh calibration, learned from how far you nudged the keys last time. PianoGlass example: on the Quest 3 it is about 14 mm toward you, because the touches always land that far from where your eye sees the keys.
@@ -28,6 +29,7 @@ project. Add a word the first time it comes up.
 - **frame rate**: how many pictures a second the headset draws. PianoGlass example: the Quest 3 should hold 72 a second; `VrApi FPS=` lines in logcat show the real number.
 - **gh**: GitHub's command-line tool, so GitHub jobs can be done from the terminal instead of the website. PianoGlass example: moving a card on the project board to Doing with `gh project item-edit`.
 - **GitHub release**: a page on the repo that holds a finished APK for people to download, labelled with a version number. PianoGlass example: the README's install steps point to it.
+- **grab bar**: the short pill under a panel that you pinch to move it, like a handle on a drawer. PianoGlass example: since round 18, pinching a panel's glass does nothing; only its grab bar moves it.
 - **hand tracking**: the headset's cameras following your hands and fingers, so you can use the app without holding controllers. PianoGlass example: with the controllers down, your index fingertip pokes the song panel's buttons and presses A0 and C8 to calibrate.
 - **hue**: where a colour sits on the rainbow, as an angle round a circle. PianoGlass example: dragging the knob round the colour ring changes a note colour's hue; Soft, Normal and Bold change how strong it is.
 - **importer**: editor code that tells Unity how to read a file type it doesn't understand on its own. PianoGlass example: the `.mid` importer turns each song file into an asset that ships inside the APK.
