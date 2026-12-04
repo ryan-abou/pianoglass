@@ -113,6 +113,25 @@ namespace PianoGlass.Song
             return x * x * (3.0 - 2.0 * x);
         }
 
+        /// <summary>
+        /// The song time the highway draws <paramref name="now"/> (round 18):
+        /// it glides back from where it was paused to a count's length before
+        /// <paramref name="resumeAt"/>, then rolls forward at the song's speed,
+        /// in time with the clicks, and reaches <paramref name="resumeAt"/> as
+        /// the song plays. So the notes come down into the keys instead of the
+        /// highway standing still for the count.
+        /// </summary>
+        /// <param name="tempo">Song seconds per real second.</param>
+        public double ShownAt(double now, double pausedAt, double resumeAt, double tempo)
+        {
+            double glide = GlideSeconds, roll = System.Math.Max(0.0, TotalSeconds - glide);
+            double rollFrom = resumeAt - roll * tempo;
+            double since = now - _startedAt;
+            if (!Running || since >= TotalSeconds) return resumeAt;
+            if (since < glide) return pausedAt + (rollFrom - pausedAt) * GlideProgress(now);
+            return System.Math.Min(resumeAt, rollFrom + (since - glide) * tempo);
+        }
+
         /// <summary>Seconds from the start until the song plays.</summary>
         public double TotalSeconds => _delay + _beats * _step;
 

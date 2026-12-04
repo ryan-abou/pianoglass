@@ -158,6 +158,52 @@ namespace PianoGlass.Tests.EditMode
         }
 
         [Test]
+        public void TheHighwayRollsInWithTheCount()
+        {
+            foreach (float bpm in Bpms)
+            {
+                foreach (double tempo in new[] { 0.5, 1.0 })
+                {
+                    double step = 60.0 / bpm / tempo;
+                    var c = new ResumeCountdown();
+                    c.Start(0.0, Latency, step, ResumeCountdown.BeatsFor(step));
+                    const double paused = 20.3, resume = 20.0;
+                    double rollFrom = resume - (c.TotalSeconds - c.GlideSeconds) * tempo;
+                    Assert.AreEqual(paused, c.ShownAt(0.0, paused, resume, tempo), Eps, $"{bpm} BPM: starts where it stopped");
+                    Assert.AreEqual(rollFrom, c.ShownAt(c.GlideSeconds, paused, resume, tempo), Eps, "glided back a count's length");
+                    double half = c.GlideSeconds + (c.TotalSeconds - c.GlideSeconds) * 0.5;
+                    Assert.AreEqual((rollFrom + resume) * 0.5, c.ShownAt(half, paused, resume, tempo), 1e-6, "rolls at the song's speed");
+                    Assert.AreEqual(resume, c.ShownAt(c.TotalSeconds, paused, resume, tempo), Eps, "there as the song plays");
+
+                    double last = double.NegativeInfinity;
+                    for (int i = 0; i <= 40; i++)
+                    {
+                        double t = c.GlideSeconds + (c.TotalSeconds - c.GlideSeconds) * i / 40.0;
+                        double shown = c.ShownAt(t, paused, resume, tempo);
+                        Assert.GreaterOrEqual(shown, last - Eps, "only forwards once rolling");
+                        Assert.LessOrEqual(shown, resume + Eps, "never past the resume spot");
+                        last = shown;
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TheNotesAlreadyPlayedStayHiddenUntilWellPast()
+        {
+            _clock.Seek(10.0);
+            _clock.HideBefore(10.0);
+            Assert.AreEqual(10.0, _clock.HideNotesBefore.Value, Eps);
+            _clock.Advance(2.0);
+            Assert.IsTrue(_clock.HideNotesBefore.HasValue, "still close behind");
+            _clock.Advance(3.0);
+            Assert.IsFalse(_clock.HideNotesBefore.HasValue, "well past: nothing left to hide");
+            _clock.HideBefore(10.0);
+            _clock.Restart();
+            Assert.IsFalse(_clock.HideNotesBefore.HasValue, "a restart shows every note");
+        }
+
+        [Test]
         public void WithoutTheMetronomeItIsThreeSecondsOfNumbers()
         {
             var c = new ResumeCountdown();
