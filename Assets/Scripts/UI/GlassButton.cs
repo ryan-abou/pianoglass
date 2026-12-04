@@ -123,6 +123,10 @@ namespace PianoGlass.UI
 
         private void ShowPress()
         {
+            // Where it sits now, not where it was built: the song list moves
+            // its rows after building them, and a pressed row used to spring
+            // back onto another one (round 18).
+            if (_pressedUntil < 0f) _restPosition = transform.localPosition;
             _pressedUntil = Time.unscaledTime + PressSeconds;
             transform.localPosition = _restPosition + new Vector3(0f, 0f, PressDepth);
         }
