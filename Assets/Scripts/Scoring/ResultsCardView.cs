@@ -80,7 +80,7 @@ namespace PianoGlass.Scoring
         private RectTransform[] _underBars;
         /// <summary>Bar pills: at most this many a row; a second row below.</summary>
         private const int PillsARow = 8;
-        private const float PillH = 34f, PillRowPitch = 40f, BarRowExtra = 28f;
+        private const float PillH = 38f, PillRowPitch = 44f, BarRowExtra = 34f;
 
         /// <summary>Opens and closes More info.</summary>
         public DetailsPanelTransition Details { get; }
@@ -417,7 +417,7 @@ namespace PianoGlass.Scoring
                     GlassButton pill = _g.Button(_bars, new Vector2(cx, py), size, "", () => PillPressed?.Invoke(index),
                                                  out label, false, rangeSize, 4);
                     pill.SetFill(tint);
-                    Dark(label, $"<b>{range}</b>\n<size=82%>{ResultsCardText.BarPercent(b.WorstAccuracy, perRow)}</size>");
+                    Dark(label, $"<b>{range}</b>\n<size=90%>{ResultsCardText.BarPercent(b.WorstAccuracy, perRow)}</size>");
                     _barParts.Add(pill.gameObject);
                 }
                 else
