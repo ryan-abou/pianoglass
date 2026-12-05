@@ -4,12 +4,14 @@ Plain meanings for the technical words that come up while working on
 PianoGlass. One line each, in alphabetical order, with an example from this
 project. Add a word the first time it comes up.
 
+- **adb**: a PC program that talks to the headset over a cable or Wi-Fi, like a remote control for its files and apps. PianoGlass example: `adb install -r Builds\PianoGlass.apk` puts a new build on the Quest.
 - **anchor**: a spot in the room the headset remembers, so the app can pin things to it, like a pushpin on a corkboard. PianoGlass example: the keyboard is saved relative to an anchor, so it comes back on the piano after a relaunch.
 - **APK**: the single app file that gets installed on the headset, like an installer on a PC. PianoGlass example: `Builds\PianoGlass.apk` (about 61 MB), put on the Quest with `adb install -r`.
 - **back-face culling**: the graphics chip skipping the back side of a surface, since you normally can't see it. PianoGlass example: the Meta button glow's top disappears when the controller is flipped over.
 - **baseline**: the invisible line letters sit on; a g or y hangs below it. PianoGlass example: "wrong notes" and "missed notes" on the results card now share one baseline, so they line up.
 - **batchmode**: running Unity with no window, from a command. PianoGlass example: the tests and `[SongCheck] PASS` both run this way while the editor is closed.
 - **billboard**: a flat picture that turns every frame to face your eyes, like a sunflower following the sun. PianoGlass example: the soft halo around the Meta button glow.
+- **bitrate**: how much data each second of video gets; more means sharper pictures and a bigger file. PianoGlass example: the README footage was recorded at 20 Mbps so fast-falling notes stay sharp.
 - **blur**: smearing what is behind a surface so it goes soft, like frosted bathroom glass. PianoGlass example: Liquid Glass would blur the room behind a panel, but the app can't see the room until camera access is allowed after P5.
 - **branch**: a separate copy of the work where changes can be tried without touching the safe version. PianoGlass example: `drop-template-packages` holds the package removal until it passes on the headset, while `main` stays the version that works.
 - **build**: turning the Unity project into an app the headset can run. PianoGlass example: `.\build.ps1` makes the APK and takes about 6 to 12 minutes.
@@ -18,6 +20,7 @@ project. Add a word the first time it comes up.
 - **compiled out**: code left out of a build completely, as if it was never written, using `#if`. PianoGlass example: the test checklist panel and recording mode are compiled out of release builds, so a study participant can never open them.
 - **controller profile**: a setting that tells the app which kind of controller to expect and what its buttons are called. PianoGlass example: the Oculus Touch profile is on, and the Touch Plus profile (the Quest 3's controllers) is off.
 - **coordinate space**: the starting point and directions that positions are measured from, like giving directions "from the front door" or "from the mailbox". PianoGlass example: the anchor and the headset's tracking each have their own, and mixing them up draws the keys in the wrong spot.
+- **crossfade**: one clip fading out while the next fades in, instead of a hard jump. PianoGlass example: the README video uses a 0.3 second crossfade between each part of the app.
 - **depth buffer**: a hidden "how far away" number for every pixel, so nearer things hide farther ones. PianoGlass example: the real controller is only a camera picture, so it writes nothing there and can't hide the glow.
 - **depth sensor**: a part of the headset that measures how far away things are, like a tape measure for the whole room at once. PianoGlass example: the Quest 3 has one, but PianoGlass doesn't use it to hide notes behind your hands.
 - **development build**: a build with extra debugging and test tools turned on, a bit slower. PianoGlass example: `.\build.ps1 -Development` turns on anchored calibration and the in-headset checklist, and runs about 69 to 72 fps.
@@ -25,6 +28,7 @@ project. Add a word the first time it comes up.
 - **EditMode tests**: tests that run inside the Unity editor without pressing Play or using the headset. PianoGlass example: 727 of them run in about a minute while the editor window is closed.
 - **ellipsis**: the "..." text gets when it is cut off because it doesn't fit, and the setting that does the cutting. PianoGlass example: a star in "You've mastered this song ★" made the line too tall, so the ellipsis rule cut it to "mastered this song..." until the label got more room.
 - **fallback font**: a second font the app borrows a letter from when the main font doesn't have it, like borrowing a word from another language. PianoGlass example: the ★ in "New best" comes from a fallback font with a taller line than Outfit's.
+- **ffmpeg**: a free program that cuts, joins and converts video by typed commands instead of a timeline. PianoGlass example: it cut 7 minutes of headset footage down to the 31 second README draft and added the captions.
 - **fork**: your own copy of someone else's GitHub repo, made with one button. PianoGlass example: anyone can fork `ryan-abou/pianoglass` to look at it, but with no license they can't legally reuse the code.
 - **frame rate**: how many pictures a second the headset draws. PianoGlass example: the Quest 3 should hold 72 a second; `VrApi FPS=` lines in logcat show the real number.
 - **gh**: GitHub's command-line tool, so GitHub jobs can be done from the terminal instead of the website. PianoGlass example: moving a card on the project board to Doing with `gh project item-edit`.
@@ -76,4 +80,5 @@ project. Add a word the first time it comes up.
 - **track**: one strand of a MIDI file, usually one staff of the sheet music. PianoGlass example: the Minuet file has a "Right Hand" track and a "Left Hand" track.
 - **usability study**: watching real people use the app to see what is clear and what isn't. PianoGlass example: 5 people each try Full Feedback and Display-Only and fill in a survey after each.
 - **version number**: a label like 0.1.0 that grows with each release (big change, new feature, bug fix). PianoGlass example: the app is 0.1.0 in Unity's Player settings.
+- **wireless adb**: adb over Wi-Fi instead of the cable, turned on with one cable plug-in. PianoGlass example: it frees the Quest's one USB-C port for the keyboard while the PC still pulls recordings off the headset.
 - **worktree**: a second folder holding another branch of the same repo, so two branches can be worked on at once. PianoGlass example: the controller fix was written in `wt-controller` while Unity ran tests on the stall fix in the main folder.
