@@ -30,6 +30,7 @@ namespace PianoGlass.EditorTools
 
         private static readonly (string Name, Vector3 Camera, Action<Kit> Draw)[] Screens =
         {
+            ("00-nine41-match", new Vector3(0f, 0f, -0.6f), Nine41Match),
             ("01-status-strip", new Vector3(0f, 0f, -0.55f), k => StatusStrip(k, false)),
             ("02-status-strip-all-on", new Vector3(0f, 0f, -0.55f), k => StatusStrip(k, true)),
             ("01-status-strip-app", new Vector3(0f, 0f, -0.55f), k => AppStrip(k, 0)),
@@ -89,11 +90,27 @@ namespace PianoGlass.EditorTools
                 foreach (var screen in Screens)
                 {
                     if (!string.IsNullOrEmpty(only) && !System.Array.Exists(only.Split(';'), o => screen.Name.Contains(o))) continue;
+                    Prepare(variant, backdrop);
                     var k = new Kit(Variant(variant), screen.Camera);
                     screen.Draw(k);
                     k.Capture(backdrop, Path.Combine(output, $"{screen.Name}-{Slug(backdrop)}.png"));
                 }
         });
+
+        /// <summary>Our glass digits spelling "9:41", with nothing else, to set
+        /// beside Apple's picture: the closest like-for-like check there is.</summary>
+        private static void Nine41Match(Kit k)
+        {
+            Transform root = k.Root(Vector3.zero);
+            var text = k.Text(root, "9:41", 150f, Color.white, Vector2.zero, Anchor.Centre, 600f);
+            if (k.DigitMaterial == null) return;
+            // Apple's own values, measured from the picture: a digit on its
+            // own, not on a card, so nothing else for it to stand out from.
+            var apple = new Material(k.DigitMaterial) { hideFlags = HideFlags.HideAndDontSave };
+            apple.SetFloat("_Lift", 0.015f);
+            apple.SetFloat("_RampLight", 0.07f);
+            text.fontSharedMaterial = apple;
+        }
 
         // ------------------------------------------------------------------
         // While playing

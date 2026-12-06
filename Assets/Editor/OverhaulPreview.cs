@@ -32,7 +32,8 @@ namespace PianoGlass.EditorTools
         // Glass variants
         // ------------------------------------------------------------------
 
-        public static readonly string[] Variants = { "dense", "lit", "clear", "balanced", "airy" };
+        public static readonly string[] Variants =
+            { "dense", "lit", "clear", "balanced", "airy", "nine41-fake", "nine41-camA", "nine41-camB" };
 
         /// <summary>The token set for a variant. "dense" and "lit" are the
         /// shipped asset in a bright and a dim room (exactly what ships, and
@@ -49,6 +50,7 @@ namespace PianoGlass.EditorTools
             t.hideFlags = HideFlags.HideAndDontSave;
             if (name == "today" || name == "dense" || name == "lit") return t;
             if (name == "airy") return Airy(t);
+            if (name.StartsWith("nine41")) return Nine41(t, name != "nine41-fake", Kit.LightGlass);
 
             float body = name == "clearest" ? 0.15f : name == "clear" ? 0.30f : name == "dense" ? 0.76f : 0.50f;
             float milk = name == "clearest" ? 0.32f : name == "clear" ? 0.30f : name == "dense" ? 0.16f : 0.22f;
@@ -112,6 +114,100 @@ namespace PianoGlass.EditorTools
             return t;
         }
 
+        /// <summary>
+        /// Apple's "9:41" (2026-12-06), measured from the picture and turned
+        /// into linear light, which is what the shader adds (screen values sit
+        /// on a curve: 40 of 255 on screen is only 2% of the light). Lit from
+        /// straight above: the rim is 0.80 on top, 0.38 below, 0.06-0.20 on
+        /// the sides; a hard edge, no shadow, no dark inner line; a soft ramp
+        /// under the rim about 0.05 over the body; the body lifts black by
+        /// only 0.01-0.03. With the room camera the body is the blurred room,
+        /// bent at the edge; without it, airy's frosted body.
+        /// <paramref name="lightGlass"/> is idea B in a bright room: milky
+        /// white glass with dark text, like iOS light mode.
+        /// </summary>
+        private static GlassTokens Nine41(GlassTokens t, bool camera, bool lightGlass)
+        {
+            t.lightDirection = new Vector2(0f, 1f);
+            t.backLight = 0.45f;
+            t.rimFloor = 0.15f;
+            t.rimBack = 0.45f;
+            t.rimTint = camera ? 0.3f : 0f;
+            t.hairlineColor = new Color(1f, 1f, 1f, 0.85f);
+            t.hairlineWidth = 0.0008f;
+            t.sheenStrength = 0.01f;
+            t.fresnelStrength = 0.10f;
+            t.chromaStrength = 0f;
+            t.glintPower = 6f;
+            // Without the camera: today's bodies (dense in a bright room, lit in a
+            // dim one, picked by GlassTokens.Room), only the light is 9:41's.
+            // The airy body made white text vanish on a white wall.
+            t.panel = new GlassLayer
+            {
+                tint = camera ? new Color(0.30f, 0.33f, 0.38f, 0.58f) : t.panel.tint,
+                cornerRadius = 0.030f, bevelWidth = 0.014f, bevelLight = camera ? 0.12f : 0.55f, topGlow = 0.02f,
+                edgeMilk = camera ? 0.04f : 0.14f, rimLight = 1.5f, glint = 0.6f, innerShadow = 0f, shadow = 0f,
+                room = camera ? 1f : 0f, lift = lightGlass ? 0.62f : 0.03f, refract = 0.04f,
+            };
+            Color dimBody = t.panelDim.tint;
+            t.panelDim = t.panel;
+            if (!camera) t.panelDim.tint = dimBody;
+            Color rowBody = t.row.tint, pillBody = t.pill.tint;
+            t.row = new GlassLayer
+            {
+                tint = !camera ? rowBody : lightGlass ? new Color(0.10f, 0.11f, 0.13f, 0.07f) : new Color(0.80f, 0.83f, 0.88f, 0.04f),
+                cornerRadius = 0.018f, bevelWidth = 0.005f, bevelLight = 0.12f, topGlow = 0.01f,
+                edgeMilk = 0.03f, rimLight = 0.5f, glint = 0.3f,
+            };
+            t.pill = new GlassLayer
+            {
+                tint = !camera ? pillBody : lightGlass ? new Color(0.12f, 0.13f, 0.15f, 0.10f) : new Color(0.80f, 0.83f, 0.88f, 0.06f),
+                cornerRadius = 0f, bevelWidth = 0.004f, bevelLight = 0.15f, topGlow = 0.02f,
+                edgeMilk = 0.05f, rimLight = 0.8f, glint = 0.5f,
+            };
+            if (lightGlass)
+            {
+                t.textPrimary = new Color(0.08f, 0.09f, 0.11f);
+                t.textSecondary = new Color(0.25f, 0.28f, 0.32f);
+            }
+            return t;
+        }
+
+        /// <summary>Sets the kit up for one variant over one backdrop: the
+        /// room picture, text shade (A), light glass with dark text in a
+        /// bright room (B), glass digits.</summary>
+        private static void Prepare(string variant, string backdrop)
+        {
+            bool nine = variant.StartsWith("nine41");
+            Kit.RoomFromBackdrop = nine && variant != "nine41-fake";
+            Kit.ShadeText = variant == "nine41-camA";
+            float luma = BackdropLuma(backdrop);
+            Kit.LightGlass = variant == "nine41-camB" && luma > 0.5f;
+            Kit.Digits = nine;
+            Debug.Log($"[OverhaulPreview] {variant} over {Slug(backdrop)}: backdrop brightness {luma:0.00}" +
+                      (Kit.LightGlass ? ", light glass" : ""));
+        }
+
+        /// <summary>How bright the middle of a backdrop is, 0 to 1, as the
+        /// camera glass would measure the room behind a panel.</summary>
+        private static float BackdropLuma(string path)
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return 0.45f;
+            var tex = new Texture2D(2, 2);
+            tex.LoadImage(File.ReadAllBytes(path));
+            float sum = 0f;
+            int n = 0;
+            for (int y = tex.height / 5; y < tex.height * 4 / 5; y += 8)
+                for (int x = tex.width / 5; x < tex.width * 4 / 5; x += 8)
+                {
+                    Color c = tex.GetPixel(x, y);
+                    sum += 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+                    n++;
+                }
+            UnityEngine.Object.DestroyImmediate(tex);
+            return n > 0 ? sum / n : 0.45f;
+        }
+
         // ------------------------------------------------------------------
         // Entry points
         // ------------------------------------------------------------------
@@ -127,6 +223,7 @@ namespace PianoGlass.EditorTools
                 foreach (string variant in variants)
                 {
                     Kit.WideHalo = variant.EndsWith("+halo");
+                    Prepare(variant, backdrop);
                     var k = new Kit(Variant(variant), new Vector3(0f, 0f, -0.75f));
                     SampleCard(k);
                     k.Capture(backdrop, Path.Combine(output, $"glass-{variant}-{Slug(backdrop)}.png"));
@@ -245,6 +342,22 @@ namespace PianoGlass.EditorTools
                     _font = halo;
                     _textMat = haloMat;
                 }
+                // Dark text on light glass: no dark shadow under it.
+                if (LightGlass && _font != null) _textMat = _font.material;
+                _cam.aspect = GlassPreview.Width / (float)GlassPreview.Height;
+                if (Digits)
+                {
+                    Material shared = GlassDigitsMaterial.GetOrCreate(_font);
+                    if (shared != null)
+                    {
+                        _digits = new Material(shared) { hideFlags = HideFlags.HideAndDontSave };
+                        if (LightGlass)
+                        {
+                            _digits.SetFloat("_Ink", 1f);
+                            _digits.SetFloat("_Shade", 0f);
+                        }
+                    }
+                }
             }
 
             public void LookAt(Vector3 target) => _cam.transform.LookAt(target);
@@ -305,6 +418,13 @@ namespace PianoGlass.EditorTools
             }
 
             public static bool DebugLog = false;
+            /// <summary>Set per render (2026-12-06): the backdrop, blurred, is
+            /// the room camera's picture; light text gets a soft shade (A);
+            /// the glass is light with dark text (B, bright room); the big
+            /// numbers are glass digits.</summary>
+            public static bool RoomFromBackdrop, ShadeText, LightGlass, Digits;
+            public Material DigitMaterial => _digits;
+            private Material _digits;
             /// <summary>Set per render: text gets a wide soft dark glow, so
             /// the glass behind it can stay clear.</summary>
             public static bool WideHalo;
@@ -423,7 +543,7 @@ namespace PianoGlass.EditorTools
 
             /// <summary>The app's own glass parts, for building a real screen's
             /// view here: the picture is then the shipping code, not a copy.</summary>
-            public GlassBuilder Builder => new GlassBuilder((_font, _textMat, _glass, Tokens));
+            public GlassBuilder Builder => new GlassBuilder((_font, _textMat, _glass, Tokens)) { DigitMaterial = _digits };
 
             /// <summary>A world-space canvas like the app's panels (1 unit = 1 mm),
             /// with panel glass exactly its size, at a world position (metres).</summary>
@@ -452,7 +572,65 @@ namespace PianoGlass.EditorTools
                 UnityEngine.Canvas.ForceUpdateCanvases();
                 foreach (TMP_Text t in UnityEngine.Object.FindObjectsByType<TMP_Text>())
                     t.ForceMeshUpdate();
-                GlassPreview.CaptureOver(_cam, backdrop, output);
+                if (ShadeText) Shade();
+                RenderTexture room = RoomFromBackdrop ? Room(backdrop) : null;
+                try
+                {
+                    GlassPreview.CaptureOver(_cam, backdrop, output);
+                }
+                finally
+                {
+                    RoomGlass.Off();
+                    if (room != null) room.Release();
+                }
+            }
+
+            /// <summary>Idea A: a TextShade on every surface that holds text, as
+            /// the app would put one on each panel.</summary>
+            private void Shade()
+            {
+                var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/GlassScrim.shader");
+                if (shader == null) throw new Exception("GlassScrim.shader not found");
+                var mat = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                var planes = new HashSet<Transform>();
+                foreach (TMP_Text t in UnityEngine.Object.FindObjectsByType<TMP_Text>())
+                {
+                    var canvas = t.GetComponentInParent<UnityEngine.Canvas>();
+                    planes.Add(canvas != null ? canvas.rootCanvas.transform : t.transform.parent);
+                }
+                foreach (Transform plane in planes)
+                {
+                    // Under the pills, over the panel and rows: app canvases
+                    // sort glass -6..-3; the mock-ups 0..4.
+                    bool app = plane.GetComponent<UnityEngine.Canvas>() != null;
+                    TextShade.Add(plane, mat, app ? -4 : 1).Rebuild();
+                }
+            }
+
+            /// <summary>The backdrop, blurred the way RoomCamera blurs the real
+            /// room, mapped so each pixel finds the backdrop right behind it.</summary>
+            private RenderTexture Room(string backdrop)
+            {
+                var src = new Texture2D(2, 2);
+                if (!string.IsNullOrEmpty(backdrop) && File.Exists(backdrop)) src.LoadImage(File.ReadAllBytes(backdrop));
+                else
+                {
+                    src = new Texture2D(4, 4);
+                    var grey = new Color[16];
+                    for (int i = 0; i < 16; i++) grey[i] = new Color(0.45f, 0.45f, 0.45f, 1f);
+                    src.SetPixels(grey);
+                    src.Apply();
+                }
+                var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/RoomBlur.shader");
+                if (shader == null) throw new Exception("RoomBlur.shader not found");
+                var blur = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+                float fovX = 2f * Mathf.Atan(Mathf.Tan(_cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * _cam.aspect) * Mathf.Rad2Deg;
+                RenderTexture target = RoomBlur.MakeTarget(RoomBlur.SizeFor(fovX, _cam.aspect));
+                RoomBlur.Run(src, target, blur);
+                UnityEngine.Object.DestroyImmediate(src);
+                UnityEngine.Object.DestroyImmediate(blur);
+                RoomGlass.Set(target, RoomProjection.FromCamera(_cam.projectionMatrix, _cam.worldToCameraMatrix), Color.white);
+                return target;
             }
         }
     }
