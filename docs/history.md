@@ -2,6 +2,28 @@
 
 Batch plans, round results and the state of the project as CLAUDE.md said it, moved out word for word on 2026-11-07. Calibration rounds are in `docs/calibration-rounds.md`.
 
+## Visual overhaul, round 20 (built 2026-12-06, not tested yet): 9:41 glass
+
+Ryan wants the glass to look like Apple's "9:41" picture (`picked/02-liquid-glass-numbers.jpg`)
+with text that still reads. Measured from the picture: the glass hardly darkens what is behind
+it, blurs and bends it, and has a thin rim lit from above, with no shadow. On 2026-12-06 Ryan
+allowed the room camera in the study build, so the camera can supply that blur (this reverses
+"no camera until after P5" and "no room blur" from 2026-12-02; the consent form may need a
+camera line, which is Ryan's to sort out).
+
+- Camera glass: `RoomCamera` takes the left room camera's picture (30 fps), blurs it small and
+  gives it to every glass surface with the camera's pose, so the blur should stay put when the
+  head turns. Pictures stay on the GPU; only one averaged pixel is read back, for Auto.
+- Light from above like the picture, no drop shadow, glass digits for the grade, accuracy and
+  countdown.
+- Round 8 previews offered two ways to keep text readable: A, a soft shade behind text, or
+  B, light glass with dark text in bright rooms. Ryan picked B and asked for a light/dark
+  toggle: Settings > Look > Menu glass is now Auto, Light or Dark. Auto uses the camera's
+  brightness (with a 1.5 s hold), or the setup room answer without the camera.
+- No camera (permission denied): the old dense and lit bodies with the new light, and light
+  glass in a bright room.
+- Previews: `Docs/Visual References/previews/round9-2026-12-06-light-dark/`.
+
 ## Visual overhaul, round 18 (2026-12-03): 5 pass, 3 fail
 
 First headset round of the overhaul (`visual-overhaul`, development build). Passed:
