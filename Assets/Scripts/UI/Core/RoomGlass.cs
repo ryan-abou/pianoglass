@@ -33,13 +33,17 @@ namespace PianoGlass.UI
             Shader.SetGlobalFloat(DepthId, depth);
             Shader.SetGlobalFloat(LodId, lod);
             Shader.SetGlobalFloat(OnId, 1f);
+            if (On) return;
             On = true;
+            GlassTokens.UpdateLook();   // rows and pills, and Auto, follow the camera
         }
 
         public static void Off()
         {
             Shader.SetGlobalFloat(OnId, 0f);
+            if (!On) return;
             On = false;
+            GlassTokens.UpdateLook();
         }
     }
 
