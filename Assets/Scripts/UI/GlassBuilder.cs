@@ -25,6 +25,17 @@ namespace PianoGlass.UI
         public readonly GlassTokens Tokens;
         public readonly Color Primary, Secondary;
 
+        /// <summary>The glass digits' material (GlassDigits.shader, 2026-12-06),
+        /// for the big numbers: the grade, the accuracy, the countdown. None
+        /// means they stay ordinary text.</summary>
+        public Material DigitMaterial { get; set; }
+
+        /// <summary>Draws a big number as glass digits, when there are any.</summary>
+        public void Digits(TMP_Text text)
+        {
+            if (DigitMaterial != null && text != null) text.fontSharedMaterial = DigitMaterial;
+        }
+
         public GlassBuilder(SongPicker style) : this(style.Style) { }
 
         /// <summary>From the parts themselves: the overhaul preview, in the

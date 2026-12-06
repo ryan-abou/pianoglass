@@ -34,6 +34,7 @@ namespace PianoGlass.UI
             _canvas = canvas;
             g.Glass(canvas, GlassStyle.Pill, Vector2.zero, new Vector2(Circle, Circle), 2f, order: 0, name: "Circle");
             _digit = g.Label(canvas, "", DigitSize, g.Primary, new Vector2(0f, DigitY), GlassAnchor.Centre, Circle);
+            g.Digits(_digit);
             g.Label(canvas, "Get ready", 14f, g.Secondary, new Vector2(0f, -66f), GlassAnchor.Centre, 160f);
         }
 

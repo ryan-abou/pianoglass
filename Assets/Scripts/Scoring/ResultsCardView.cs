@@ -116,6 +116,8 @@ namespace PianoGlass.Scoring
             g.Glass(card, GlassStyle.Row, new Vector2(Left + Tile * 0.5f, HeroY), new Vector2(Tile, Tile), 1.4f, name: "RankTile");
             _rank = g.Label(card, "", 50f, g.Primary, new Vector2(Left + Tile * 0.5f, HeroY), GlassAnchor.Centre, Tile);
             _accuracy = g.Label(card, "", 64f, g.Primary, new Vector2(Left + Tile + 18f, HeroY + 12f), GlassAnchor.Left, 220f);
+            g.Digits(_rank);
+            g.Digits(_accuracy);
             _heroLine = g.Label(card, "", 15f, g.Secondary, new Vector2(Left + Tile + 21f, HeroY - 27f), GlassAnchor.Left, 280f);
 
             // The stat row: always the same three cells.
