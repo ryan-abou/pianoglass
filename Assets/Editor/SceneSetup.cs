@@ -1184,6 +1184,85 @@ namespace PianoGlass.EditorTools
         /// the scene at it, at OVRControllerPrefab and at the see-through
         /// material.
         /// </summary>
+        private const string RoomBlurShaderPath = "Assets/Shaders/RoomBlur.shader";
+        private const string RoomBlurMaterialPath = "Assets/UI/RoomBlur.mat";
+
+        /// <summary>
+        /// Camera glass (2026-12-06): turns on Passthrough Camera Access in
+        /// the project config, so Meta's Gradle step adds the
+        /// horizonos.permission.HEADSET_CAMERA permission (the manifest file is
+        /// never touched), adds the RoomCamera object with its blur material,
+        /// and gives the song picker the glass digits material. RoomCamera asks
+        /// for the permission itself, so OVRManager's own startup request stays
+        /// off (Meta: ask from one place only).
+        /// </summary>
+        [MenuItem("PianoGlass/Scene/Configure Room Camera")]
+        public static void ConfigureRoomCamera()
+        {
+            Scene scene = OpenScene();
+
+            OVRProjectConfig config = OVRProjectConfig.CachedProjectConfig;
+            if (config == null)
+            {
+                Debug.LogError("[SceneSetup] OVRProjectConfig not available -- run again once the editor has loaded.");
+                return;
+            }
+            var configSo = new SerializedObject(config);
+            SerializedProperty cameraFlag = configSo.FindProperty("isPassthroughCameraAccessEnabled");
+            if (cameraFlag == null)
+            {
+                Debug.LogError("[SceneSetup] OVRProjectConfig has no isPassthroughCameraAccessEnabled -- camera glass not set up.");
+                return;
+            }
+            cameraFlag.boolValue = true;
+            configSo.ApplyModifiedProperties();
+            OVRProjectConfig.CommitProjectConfig(config);
+
+            var manager = Object.FindAnyObjectByType<OVRManager>();
+            if (manager != null)
+            {
+                var managerSo = new SerializedObject(manager);
+                SerializedProperty ask = managerSo.FindProperty("requestPassthroughCameraAccessPermissionOnStartup");
+                if (ask != null) ask.boolValue = false;
+                managerSo.ApplyModifiedProperties();
+            }
+
+            Material blur = AssetDatabase.LoadAssetAtPath<Material>(RoomBlurMaterialPath);
+            if (blur == null)
+            {
+                var shader = AssetDatabase.LoadAssetAtPath<Shader>(RoomBlurShaderPath);
+                if (shader == null)
+                {
+                    Debug.LogError($"[SceneSetup] {RoomBlurShaderPath} not found -- no camera glass.");
+                    return;
+                }
+                blur = new Material(shader) { name = "RoomBlur" };
+                AssetDatabase.CreateAsset(blur, RoomBlurMaterialPath);
+            }
+
+            var room = Object.FindAnyObjectByType<PianoGlass.UI.RoomCamera>(FindObjectsInactive.Include);
+            if (room == null) room = new GameObject("RoomCamera").AddComponent<PianoGlass.UI.RoomCamera>();
+            var roomSo = new SerializedObject(room);
+            roomSo.FindProperty("blurMaterial").objectReferenceValue = blur;
+            roomSo.ApplyModifiedProperties();
+
+            var picker = Object.FindAnyObjectByType<PianoGlass.UI.SongPicker>(FindObjectsInactive.Include);
+            Material digits = GlassDigitsMaterial.GetOrCreate(GlassFont.GetOrCreate());
+            if (picker != null && digits != null)
+            {
+                var pickerSo = new SerializedObject(picker);
+                pickerSo.FindProperty("digitMaterial").objectReferenceValue = digits;
+                pickerSo.ApplyModifiedProperties();
+            }
+            else Debug.LogWarning("[SceneSetup] no song picker or digits material -- big numbers stay plain text.");
+
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log($"[SceneSetup] Room camera configured: camera access on, {RoomBlurMaterialPath}, glass digits " +
+                      $"{(digits != null && picker != null ? "on" : "off")}.");
+        }
+
         [MenuItem("PianoGlass/Scene/Configure Meta Button Hint")]
         public static void ConfigureMetaButtonHint()
         {
