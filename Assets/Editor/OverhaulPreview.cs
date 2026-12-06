@@ -33,7 +33,7 @@ namespace PianoGlass.EditorTools
         // ------------------------------------------------------------------
 
         public static readonly string[] Variants =
-            { "dense", "lit", "clear", "balanced", "airy", "nine41-fake", "nine41-camA", "nine41-camB" };
+            { "dense", "lit", "clear", "balanced", "airy", "nine41-fake", "nine41-camA", "nine41-camB", "shipped", "shipped-nocam" };
 
         /// <summary>The token set for a variant. "dense" and "lit" are the
         /// shipped asset in a bright and a dim room (exactly what ships, and
@@ -43,6 +43,17 @@ namespace PianoGlass.EditorTools
         {
             name = name.Replace("+halo", "");
             GlassTokens.Room = name == "lit" ? RoomLight.Dim : RoomLight.Bright;
+            // "shipped": the code defaults exactly as SceneSetup writes them,
+            // with Auto glass deciding light or dark from the backdrop. The
+            // older tries keep dark glass and do their own light glass.
+            bool asShipped = name.StartsWith("shipped");
+            GlassTokens.Look = asShipped && Kit.LightGlass ? GlassLook.Light : GlassLook.Dark;
+            if (asShipped)
+            {
+                var fresh = ScriptableObject.CreateInstance<GlassTokens>();
+                fresh.hideFlags = HideFlags.HideAndDontSave;
+                return fresh;
+            }
             var shipped = AssetDatabase.LoadAssetAtPath<GlassTokens>(TokensPath);
             GlassTokens t = shipped != null ? UnityEngine.Object.Instantiate(shipped) : ScriptableObject.CreateInstance<GlassTokens>();
             // A new scene unloads unused assets; without this the copy is
@@ -178,12 +189,16 @@ namespace PianoGlass.EditorTools
         /// bright room (B), glass digits.</summary>
         private static void Prepare(string variant, string backdrop)
         {
-            bool nine = variant.StartsWith("nine41");
-            Kit.RoomFromBackdrop = nine && variant != "nine41-fake";
+            bool nine = variant.StartsWith("nine41"), shipped = variant.StartsWith("shipped");
+            Kit.RoomFromBackdrop = (nine && variant != "nine41-fake") || variant == "shipped";
             Kit.ShadeText = variant == "nine41-camA";
             float luma = BackdropLuma(backdrop);
-            Kit.LightGlass = variant == "nine41-camB" && luma > 0.5f;
-            Kit.Digits = nine;
+            Kit.LightGlass = (variant == "nine41-camB" || shipped) && luma > 0.5f;
+            Kit.Digits = nine || shipped;
+            // Rows and pills are built before the capture sets the real room
+            // picture: say now whether there will be one.
+            if (Kit.RoomFromBackdrop) RoomGlass.Set(Texture2D.blackTexture, Matrix4x4.identity, Color.white);
+            else RoomGlass.Off();
             Debug.Log($"[OverhaulPreview] {variant} over {Slug(backdrop)}: backdrop brightness {luma:0.00}" +
                       (Kit.LightGlass ? ", light glass" : ""));
         }
@@ -321,8 +336,8 @@ namespace PianoGlass.EditorTools
             {
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 Tokens = tokens;
-                Primary = tokens.textPrimary;
-                Secondary = tokens.textSecondary;
+                Primary = tokens.TextPrimary;
+                Secondary = tokens.TextSecondary;
                 _glass = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
                 _font = GlassFont.GetOrCreate();
                 _textMat = GlassTextMaterial.GetOrCreate(_font);
