@@ -142,7 +142,11 @@ namespace PianoGlass.UI
 #endif
 
             // Look
-            _view.RoomChosen += i => GlassTokens.ChooseRoom(i == 1 ? RoomLight.Dim : RoomLight.Bright);
+            _view.LookChosen += i =>
+            {
+                GlassTokens.ChooseLook((GlassLook)i);
+                Debug.Log($"[Settings] menu glass: {(GlassLook)i} ({(GlassTokens.IsLight ? "light" : "dark")} now)");
+            };
             _view.PutPanelsBackPressed += GrabbablePanel.ResetAll;
             _view.ColourRowPressed += OpenColour;
             _view.PresetsPressed += () => _view.Show(SettingsPage.Presets);
@@ -201,7 +205,7 @@ namespace PianoGlass.UI
         private void FillLook()
         {
             string preset = NoteColours.RememberedPreset;
-            _view.FillLook(GlassTokens.Room == RoomLight.Dim ? 1 : 0, NoteColours.Read(Palette), preset);
+            _view.FillLook((int)GlassTokens.Look, NoteColours.Read(Palette), preset);
         }
 
         private static int PresetIndex()

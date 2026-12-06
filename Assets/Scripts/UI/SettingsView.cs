@@ -63,7 +63,7 @@ namespace PianoGlass.UI
         public event Action DonePressed;
         public event Action<SettingsPage> PageShown;
         public event Action<PlayStat, bool> StatChanged;
-        public event Action<int> DisplayChosen, RoomChosen, StrengthChosen, PresetChosen;
+        public event Action<int> DisplayChosen, LookChosen, StrengthChosen, PresetChosen;
         /// <summary>The volume slider: moved (still dragging), then let go.</summary>
         public event Action<float> VolumeMoved, VolumeChosen;
         public event Action CalibratePressed, LooksRightPressed, MiddleCPressed, ClearNudgePressed;
@@ -90,7 +90,7 @@ namespace PianoGlass.UI
         private GlassButton _calibrate, _confirm, _middle, _clearNudge;
         private readonly List<GlassButton> _nudge = new List<GlassButton>();
         // Look
-        private GlassBuilder.Segments _room;
+        private GlassBuilder.Segments _look;
         private readonly GlassPanel[] _rowDots = new GlassPanel[NoteColours.SlotCount];
         private TextMeshProUGUI _presetName;
         // Colour
@@ -364,10 +364,11 @@ namespace PianoGlass.UI
             float top = PageHeight(SettingsPage.Look, _dev) * 0.5f, y = top - HeaderH;
             Header(root, SettingsPage.Look, top);
 
-            // Dim or Bright (decided 2026-12-02); "Auto" joins after P5.
+            // Light or dark glass (2026-12-06, round 8 pick B). Auto: light in
+            // a bright room, dark in a dim one. In GlassLook order.
             Label(root, ref y, "Menu glass");
-            _room = _g.PillBar(root, new Vector2(0f, y - 20f), new Vector2(Inner, 40f), new[] { "Bright room", "Dim room" }, 0,
-                               i => RoomChosen?.Invoke(i), 14f);
+            _look = _g.PillBar(root, new Vector2(0f, y - 20f), new Vector2(Inner, 40f), new[] { "Auto", "Light", "Dark" }, 0,
+                               i => LookChosen?.Invoke(i), 14f);
             y -= 40f;
 
             Label(root, ref y, "Note colours");
@@ -399,9 +400,9 @@ namespace PianoGlass.UI
         private void Chevron(Transform root, float y) =>
             _g.Label(root, "›", 20f, _g.Secondary, new Vector2(Right - 14f, y + 1f), GlassAnchor.Right, 20f);
 
-        public void FillLook(int room, Color[] colours, string preset)
+        public void FillLook(int look, Color[] colours, string preset)
         {
-            _room.Set(room);
+            _look.Set(look);
             for (int i = 0; i < _rowDots.Length; i++)
             {
                 Color c = colours[i];

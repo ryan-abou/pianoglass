@@ -725,8 +725,8 @@ namespace PianoGlass.EditorTools
                 y -= gh;
             }
             Label("Menu glass");
-            k.PillBar(root, new Vector2(0f, y - 20f), new Vector2(inner, 40f), new[] { "Bright room", "Dim room" },
-                      GlassTokens.Room == RoomLight.Dim ? 1 : 0, 14f);
+            k.PillBar(root, new Vector2(0f, y - 20f), new Vector2(inner, 40f), new[] { "Auto", "Light", "Dark" },
+                      (int)GlassTokens.Look, 14f);
             y -= 40f;
             Label("Note colours");
             Group(new (string, Color?, string)[]
@@ -827,7 +827,7 @@ namespace PianoGlass.EditorTools
             view.Show(page);
             view.FillPlay(new[] { true, true, false, false }, 0, 3);
             view.FillKeys(new KeysTabState { Text = KeysTabText.Placed, MiddleUsable = true, CanNudge = true });
-            view.FillLook(GlassTokens.Room == RoomLight.Dim ? 1 : 0, classic, "Classic");
+            view.FillLook((int)GlassTokens.Look, classic, "Classic");
             view.FillPresets(0);
             Color picked = PianoGlass.Song.NoteColours.FromHue(40f, 1, false);
             view.FillColour(PianoGlass.Song.NoteColourSlot.LeftHand, 40f, 1, picked, classic);
