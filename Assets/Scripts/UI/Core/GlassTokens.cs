@@ -42,6 +42,16 @@ namespace PianoGlass.UI
         [Range(0f, 0.6f)] public float innerShadow;
         [Tooltip("The soft shadow outside the shape, darkening the room. 0 for none.")]
         [Range(0f, 0.6f)] public float shadow;
+
+        [Header("The room camera (v4)")]
+        [Tooltip("How much of the blurred room from the room camera replaces the " +
+                 "passthrough behind this glass. 0 keeps the plain look.")]
+        [Range(0f, 1f)] public float room;
+        [Tooltip("A milky white lift over that room (9:41's body is 12-20%).")]
+        [Range(0f, 0.8f)] public float lift;
+        [Tooltip("How far in the edge takes the room from, metres at the room: " +
+                 "the rim magnifies like a lens.")]
+        [Range(0f, 0.1f)] public float refract;
     }
 
     /// <summary>
@@ -148,6 +158,14 @@ namespace PianoGlass.UI
         public float shadowSize = 0.014f;
         [Tooltip("How far below the shape the shadow is dropped, metres.")]
         public float shadowDrop = 0.005f;
+
+        [Tooltip("The rim on edges facing away from the light, as a fraction of the lit " +
+                 "edge (9:41: sides about 35%).")]
+        [Range(0f, 1f)] public float rimFloor = 0.55f;
+        [Tooltip("How much the rim on the edge facing down catches (9:41: 65% of the top).")]
+        [Range(0f, 1f)] public float rimBack = 0f;
+        [Tooltip("How much of the room's colour the rim takes, with the room camera.")]
+        [Range(0f, 1f)] public float rimTint = 0f;
 
         [Header("Hairline")]
         public Color hairlineColor = new Color(1f, 1f, 1f, 0.55f);

@@ -37,6 +37,20 @@
 //             lifts the panel off a bright wall (_ShadowStrength, _ShadowSize,
 //             _ShadowOffset). The quad grows by _ShadowSize to hold it.
 //
+// v4 (2026-12-06): the room camera. Ryan agreed the study may use the
+// Quest 3 room camera, so the glass can finally do what 9:41 does: show the
+// room behind it blurred and bent. RoomGlass.hlsl finds the room behind each
+// pixel; each part below is off at 0, and nothing changes while _RoomOn is 0:
+//
+//   room      how much of the blurred room replaces the passthrough (_Room)
+//   lift      a milky white lift over that room, 9:41's 12-20% (_Lift)
+//   bend      near the edge the room is taken from further in, so the rim
+//             magnifies like a lens (_Refract, metres at the room)
+//   rim floor how bright the rim is on edges facing away from the light,
+//             and how much the edge facing down catches (_RimFloor, _RimBack):
+//             9:41 is lit from above, 91% on top, 65% below, 35% on the sides
+//   rim tint  the rim takes some of the room's colour (_RimTint)
+//
 // Output is PREMULTIPLIED (Blend One OneMinusSrcAlpha): the Quest
 // compositor shows   rgb + passthrough * (1 - alpha).   The body darkens the
 // room by its alpha; highlights are added on top as light, the way a
@@ -76,6 +90,12 @@ Shader "PianoGlass/LiquidGlass"
         _ShadowStrength ("Shadow", Float) = 0
         _ShadowSize ("Shadow size (m)", Float) = 0.012
         _ShadowOffset ("Shadow drop (m)", Float) = 0.004
+        _Room ("Room (camera)", Float) = 0
+        _Lift ("Milky lift over the room", Float) = 0
+        _Refract ("Edge bend (m)", Float) = 0
+        _RimFloor ("Rim on unlit edges", Float) = 0.55
+        _RimBack ("Rim on the edge facing down", Float) = 0
+        _RimTint ("Rim takes the room colour", Float) = 0
     }
 
     SubShader
@@ -96,6 +116,7 @@ Shader "PianoGlass/LiquidGlass"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "RoomGlass.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint;
@@ -122,6 +143,12 @@ Shader "PianoGlass/LiquidGlass"
                 half _ShadowStrength;
                 float _ShadowSize;
                 float _ShadowOffset;
+                half _Room;
+                half _Lift;
+                float _Refract;
+                half _RimFloor;
+                half _RimBack;
+                half _RimTint;
             CBUFFER_END
 
             struct Attributes
@@ -138,6 +165,7 @@ Shader "PianoGlass/LiquidGlass"
                 // xy: view direction in the panel's plane (right, up);
                 // z: |N.V|, how face-on the panel is seen.
                 float3 view       : TEXCOORD1;
+                float3 positionWS : TEXCOORD2;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -148,6 +176,7 @@ Shader "PianoGlass/LiquidGlass"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(positionWS);
+                o.positionWS = positionWS;
                 o.local = v.local;
 
                 // From the surface towards the eye, in object space. A Canvas
@@ -250,7 +279,8 @@ Shader "PianoGlass/LiquidGlass"
                 half glint = lens * (pow(saturate(facing), _GlintPower)
                                      + _BackLight * 0.6 * pow(saturate(-facing), _GlintPower)) * _Glint;
                 // Rim light: the hairline all the way round, brighter facing the light.
-                half rim = hair * _RimLight * (0.55 + 0.45 * saturate(facing));
+                half rim = hair * _RimLight * (_RimFloor + (1.0 - _RimFloor)
+                           * saturate(saturate(facing) + _RimBack * saturate(-facing)));
                 // Inner shadow: a thin dark line one rim-width inside, on the
                 // side away from the light (darkens the room: alpha only).
                 float innerBand = (inward - hw * 3.0) / max(_BevelWidth * 0.22, aa);
@@ -259,14 +289,35 @@ Shader "PianoGlass/LiquidGlass"
                 // Body: premultiplied tint, lighter towards the top.
                 half a = _Tint.a;
                 half3 body = (_Tint.rgb + _TopGlow * y01) * a + half3(0.86, 0.89, 0.93) * milk;
-
-                // Light added on top (premultiplied: brightens what is behind).
-                half3 light3 = (bevel + sheen + fresnel + glint + rim) * half3(1, 1, 1)
-                             + _HairlineColor.rgb * (hair * _HairlineColor.a)
-                             + fringe
-                             + glow * half3(0.45, 0.85, 1.0);
                 half alpha = saturate(a + hair * _HairlineColor.a * 0.5 + bevel * 0.25 + glow * 0.45
                                       + milk * 0.45 + inner + rim * 0.4 + glint * 0.2);
+
+                // v4 -- the room behind, blurred, bent at the edge, with a
+                // milky lift. k is how much of it is used here: none without
+                // the camera, or at the edge of the camera's picture.
+                half3 rimColour = half3(1, 1, 1);
+                if (_Room > 0.0 && _RoomOn > 0.0)
+                {
+                    float3 rightWS = normalize(TransformObjectToWorldDir(float3(1, 0, 0)));
+                    float3 upWS = normalize(TransformObjectToWorldDir(float3(0, 1, 0)));
+                    float3 bend = -(rightWS * n.x + upWS * n.y) * (lens * _Refract);
+                    float roomFade;
+                    float2 roomUv = RoomUV(i.positionWS, bend, roomFade);
+                    half k = (half)roomFade * _Room;
+                    half3 room = (half3)RoomColour(roomUv);
+                    half3 camBody = room * (1.0 - _Lift) + half3(0.92, 0.94, 0.97) * (_Lift + _TopGlow * y01 * 0.5)
+                                  + half3(0.86, 0.89, 0.93) * milk;
+                    camBody *= 1.0 - saturate(inner);
+                    body = lerp(body, camBody, k);
+                    alpha = lerp(alpha, 1.0, k);
+                    rimColour = lerp(rimColour, saturate(room * 1.8 + 0.25), _RimTint * k);
+                }
+
+                // Light added on top (premultiplied: brightens what is behind).
+                half3 light3 = (bevel + sheen + fresnel + glint + rim) * rimColour
+                             + _HairlineColor.rgb * rimColour * (hair * _HairlineColor.a)
+                             + fringe
+                             + glow * half3(0.45, 0.85, 1.0);
 
                 return half4((body + light3) * coverage, alpha * coverage + shadow) * _Fade;
             }

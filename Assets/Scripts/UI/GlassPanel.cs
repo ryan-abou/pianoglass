@@ -71,6 +71,12 @@ namespace PianoGlass.UI
         private static readonly int ShadowStrengthId = Shader.PropertyToID("_ShadowStrength");
         private static readonly int ShadowSizeId = Shader.PropertyToID("_ShadowSize");
         private static readonly int ShadowOffsetId = Shader.PropertyToID("_ShadowOffset");
+        private static readonly int RoomId = Shader.PropertyToID("_Room");
+        private static readonly int LiftId = Shader.PropertyToID("_Lift");
+        private static readonly int RefractId = Shader.PropertyToID("_Refract");
+        private static readonly int RimFloorId = Shader.PropertyToID("_RimFloor");
+        private static readonly int RimBackId = Shader.PropertyToID("_RimBack");
+        private static readonly int RimTintId = Shader.PropertyToID("_RimTint");
         private Vector4 _edgeGlow;
 
         public GlassTokens Tokens => tokens;
@@ -330,6 +336,12 @@ namespace PianoGlass.UI
             block.SetFloat(ShadowStrengthId, layer.shadow);
             block.SetFloat(ShadowSizeId, t.shadowSize);
             block.SetFloat(ShadowOffsetId, t.shadowDrop);
+            block.SetFloat(RoomId, layer.room);
+            block.SetFloat(LiftId, layer.lift);
+            block.SetFloat(RefractId, layer.refract);
+            block.SetFloat(RimFloorId, t.rimFloor);
+            block.SetFloat(RimBackId, t.rimBack);
+            block.SetFloat(RimTintId, t.rimTint);
             block.SetVector(HalfSizeId, new Vector4(half.x, half.y, 0f, 0f));
             block.SetFloat(RadiusId, GlassShape.RadiusFor(style, layer.cornerRadius, half));
         }
