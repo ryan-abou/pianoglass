@@ -152,6 +152,7 @@ namespace PianoGlass.UI
             if (onClick != null) button.onClick.AddListener(() => onClick());
             var glassButton = glass.gameObject.AddComponent<GlassButton>();
             glassButton.Init(fill);
+            if (free) glassButton.FollowLayer(GlassStyle.Panel, prominent);
             return glassButton;
         }
 

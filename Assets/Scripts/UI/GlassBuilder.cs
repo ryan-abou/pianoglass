@@ -21,9 +21,21 @@ namespace PianoGlass.UI
         public static readonly Color OnFill = new Color(0.40f, 0.68f, 0.95f, 0.55f);
 
         public readonly TMP_FontAsset Font;
-        public readonly Material TextMaterial, GlassMaterial;
+        public readonly Material GlassMaterial;
         public readonly GlassTokens Tokens;
-        public readonly Color Primary, Secondary;
+        private readonly Material _darkText;
+
+        /// <summary>Text colours for the glass as it is now: white on dark
+        /// glass, dark on light glass (2026-12-06). Read when text is made;
+        /// GlassThemeText recolours what exists when the look flips.</summary>
+        public Color Primary => Tokens != null ? Tokens.TextPrimary
+            : GlassTokens.IsLight ? GlassTokens.DefaultTextPrimaryLight : GlassTokens.DefaultTextPrimary;
+        public Color Secondary => Tokens != null ? Tokens.TextSecondary
+            : GlassTokens.IsLight ? GlassTokens.DefaultTextSecondaryLight : GlassTokens.DefaultTextSecondary;
+
+        /// <summary>The soft dark shadow under white text; dark text on light
+        /// glass takes the font's plain material instead.</summary>
+        public Material TextMaterial => GlassTokens.IsLight && Font != null ? Font.material : _darkText;
 
         /// <summary>The glass digits' material (GlassDigits.shader, 2026-12-06),
         /// for the big numbers: the grade, the accuracy, the countdown. None
@@ -36,15 +48,17 @@ namespace PianoGlass.UI
             if (DigitMaterial != null && text != null) text.fontSharedMaterial = DigitMaterial;
         }
 
-        public GlassBuilder(SongPicker style) : this(style.Style) { }
+        public GlassBuilder(SongPicker style) : this(style.Style)
+        {
+            DigitMaterial = style.DigitMaterial;
+        }
 
         /// <summary>From the parts themselves: the overhaul preview, in the
         /// editor, where there is no song picker to ask.</summary>
         public GlassBuilder((TMP_FontAsset font, Material text, Material glass, GlassTokens tokens) parts)
         {
-            (Font, TextMaterial, GlassMaterial, Tokens) = parts;
-            Primary = Tokens != null ? Tokens.textPrimary : GlassTokens.DefaultTextPrimary;
-            Secondary = Tokens != null ? Tokens.textSecondary : GlassTokens.DefaultTextSecondary;
+            (Font, _darkText, GlassMaterial, Tokens) = parts;
+            GlassThemeText.Remember(_darkText, Tokens);
         }
 
         /// <summary>A world-space canvas with panel glass, built inactive.</summary>

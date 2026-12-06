@@ -56,7 +56,6 @@ namespace PianoGlass.Scoring
         private readonly GameObject _chip;
         private readonly GlassButton _suggestionButton, _retry, _songs, _moreInfo;
         private readonly TextMeshProUGUI _suggestionLabel, _moreInfoLabel;
-        private readonly Color _freeFill, _freeLit;
 
         private readonly RectTransform _petals;
         private readonly CanvasGroup _petalGroup;
@@ -146,8 +145,6 @@ namespace PianoGlass.Scoring
                               () => SongsPressed?.Invoke(), out _, free: true);
             _moreInfo = g.Button(card, new Vector2(bw + ButtonGap, by), new Vector2(bw, ButtonH), "More info",
                                  () => MoreInfoPressed?.Invoke(), out _moreInfoLabel, free: true);
-            _freeFill = g.Tokens != null ? g.Tokens.Layer(GlassStyle.Panel).tint : new Color(0.12f, 0.13f, 0.15f, 0.76f);
-            _freeLit = new Color(0.30f, 0.32f, 0.36f, Mathf.Max(_freeFill.a, 0.80f));
         }
 
         // ------------------------------------------------------------------
@@ -224,7 +221,7 @@ namespace PianoGlass.Scoring
         public void SetMoreInfo(bool open)
         {
             _moreInfoLabel.text = open ? "<b>Less info</b>" : "More info";
-            _moreInfo.SetFill(open ? _freeLit : _freeFill);
+            _moreInfo.FollowLayer(GlassStyle.Panel, open);
             // The celebration is over once you dig in, and More info opens
             // where some of the petals float.
             if (open) _petals.gameObject.SetActive(false);
@@ -232,7 +229,7 @@ namespace PianoGlass.Scoring
 
         private void SetMain(GlassButton button, bool main)
         {
-            button.SetFill(main ? _freeLit : _freeFill);
+            button.FollowLayer(GlassStyle.Panel, main);
             var label = button.GetComponentInChildren<TMP_Text>(true);
             string text = label.text.Replace("<b>", "").Replace("</b>", "");
             label.text = main ? $"<b>{text}</b>" : text;

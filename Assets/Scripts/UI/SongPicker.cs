@@ -37,6 +37,9 @@ namespace PianoGlass.UI
         [SerializeField] private TMP_FontAsset font;
         [SerializeField] private Material textMaterial;
         [SerializeField] private Material glassMaterial;
+        [Tooltip("Glass digits for the big numbers (GlassDigits.shader); none keeps plain text.")]
+        [SerializeField] private Material digitMaterial;
+        public Material DigitMaterial => digitMaterial;
 
         private Canvas _canvas;
         private SongPickerView _view;

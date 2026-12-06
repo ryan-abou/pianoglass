@@ -109,6 +109,7 @@ Shader "PianoGlass/GlassDigits"
             half _Lift, _FakeBody, _FakeAlpha, _RimLight, _RimFloor, _RimBack, _RampLight, _Ink, _Shade;
             float _RimTexels, _RampTexels, _Refract, _ShadeTexels;
             float _UIMaskSoftnessX, _UIMaskSoftnessY;
+            float _GlassLight;   // global: 1 while the menus are light glass (dark digits, no halo)
             int _UIVertexColorAlwaysGammaSpace;
 
             struct vertex_t
@@ -216,14 +217,19 @@ Shader "PianoGlass/GlassDigits"
                     body = lerp(body, camBody, fade);
                     bodyA = lerp(bodyA, 1.0, fade);
                 }
-                body = lerp(body, body * 0.22, _Ink);
+                half ink = saturate(_Ink + _GlassLight);
+                half shade = _Shade * (1.0 - _GlassLight);
+                // Dark ink on light glass: nearly solid, a little of the room
+                // left in it, the same darkness with or without the camera.
+                body = lerp(body, half3(0.09, 0.10, 0.12) * 0.95 + body * 0.08, ink);
+                bodyA = lerp(bodyA, 0.95, ink);
 
                 half3 light3 = tint * lit * (rim * _RimLight + ramp * _RampLight);
-                half4 c = half4((body + light3 * (1.0 - _Ink * 0.6)) * cover,
+                half4 c = half4((body + light3 * (1.0 - ink * 0.6)) * cover,
                                 saturate(bodyA + rim * 0.5) * cover);
 
                 // A faint soft halo outside, darkening what is behind.
-                half halo = _Shade * (1.0 - cover) * saturate(1.0 + inT / max(_ShadeTexels, 0.5));
+                half halo = shade * (1.0 - cover) * saturate(1.0 + inT / max(_ShadeTexels, 0.5));
                 c.a += halo * halo * (1.0 - c.a);
 
                 #if UNITY_UI_CLIP_RECT

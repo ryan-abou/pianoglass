@@ -95,7 +95,11 @@ namespace PianoGlass.Scoring
             _built = true;
             _canvas = GetComponent<Canvas>();
             if (TryGetComponent(out GlassPanel cardGlass)) cardGlass.SetSortingOrder(GlassLayout.SortingOrder(GlassStyle.Panel));
-            _view = new ResultsCardView(new GlassBuilder((font, textMaterial, glassMaterial, tokens)), (RectTransform)transform);
+            var builder = new GlassBuilder((font, textMaterial, glassMaterial, tokens))
+            {
+                DigitMaterial = picker != null ? picker.DigitMaterial : null,   // glass digits (2026-12-06)
+            };
+            _view = new ResultsCardView(builder, (RectTransform)transform);
             _details = _view.Details;
             _view.RetryPressed += OnRetry;
             _view.SongsPressed += OnSongs;
