@@ -29,6 +29,30 @@ namespace PianoGlass.UI
             return lens * worldToCamera;
         }
 
+        /// <summary>The lens, in parts of the picture (focal and centre for a
+        /// 1 x 1 picture), from three rays the camera's own code gives: through
+        /// the picture's middle, the middle of its right edge and the middle of
+        /// its top edge, turned into the camera's own frame (+z ahead). Meta's
+        /// rays already allow for any crop of the sensor. False if a ray does
+        /// not point ahead.</summary>
+        public static bool LensFromRays(Vector3 centre, Vector3 right, Vector3 top,
+                                        out Vector2 focal, out Vector2 principal)
+        {
+            focal = principal = default;
+            if (centre.z <= 1e-4f || right.z <= 1e-4f || top.z <= 1e-4f) return false;
+            float a0 = centre.x / centre.z, a1 = right.x / right.z;
+            float b0 = centre.y / centre.z, b1 = top.y / top.z;
+            if (Mathf.Abs(a1 - a0) < 1e-5f || Mathf.Abs(b1 - b0) < 1e-5f) return false;
+            float fu = 0.5f / (a1 - a0), fv = 0.5f / (b1 - b0);
+            focal = new Vector2(fu, fv);
+            principal = new Vector2(0.5f - fu * a0, 0.5f - fv * b0);
+            return true;
+        }
+
+        /// <summary>How wide the picture is, degrees, for a lens from
+        /// <see cref="LensFromRays"/>.</summary>
+        public static float FieldOfViewX(Vector2 focal) => 2f * Mathf.Atan(0.5f / Mathf.Max(1e-4f, focal.x)) * Mathf.Rad2Deg;
+
         /// <summary>From an ordinary Unity camera's matrices: the preview tool,
         /// where the "room picture" is the backdrop photo filling the screen.</summary>
         public static Matrix4x4 FromCamera(Matrix4x4 projection, Matrix4x4 worldToCamera)

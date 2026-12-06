@@ -75,5 +75,34 @@ namespace PianoGlass.Tests.EditMode
                 Object.DestroyImmediate(go);
             }
         }
+    
+
+        [Test]
+        public void TheLensComesBackFromThreeRays()
+        {
+            // A camera whose centre sits a little off the middle, like a cropped sensor.
+            var focal = new Vector2(0.62f, 0.83f);
+            var principal = new Vector2(0.47f, 0.53f);
+            Vector3 Ray(float u, float v) => new Vector3((u - principal.x) / focal.x, (v - principal.y) / focal.y, 1f) * 2.5f;
+            Assert.IsTrue(RoomProjection.LensFromRays(Ray(0.5f, 0.5f), Ray(1f, 0.5f), Ray(0.5f, 1f),
+                                                      out Vector2 f, out Vector2 p));
+            Assert.AreEqual(focal.x, f.x, 1e-4f);
+            Assert.AreEqual(focal.y, f.y, 1e-4f);
+            Assert.AreEqual(principal.x, p.x, 1e-4f);
+            Assert.AreEqual(principal.y, p.y, 1e-4f);
+
+            // And the matrix built from it sends a ray's point back to its spot.
+            Matrix4x4 m = RoomProjection.FromIntrinsics(f, p, Vector2.one, Vector3.zero, Quaternion.identity);
+            Assert.IsTrue(RoomProjection.TryProject(m, Ray(0.2f, 0.9f), out Vector2 uv));
+            Assert.AreEqual(0.2f, uv.x, 1e-4f);
+            Assert.AreEqual(0.9f, uv.y, 1e-4f);
+        }
+
+        [Test]
+        public void RaysPointingBackAreRefused()
+        {
+            Assert.IsFalse(RoomProjection.LensFromRays(new Vector3(0f, 0f, -1f), new Vector3(1f, 0f, 1f),
+                                                       new Vector3(0f, 1f, 1f), out _, out _));
+        }
     }
 }
