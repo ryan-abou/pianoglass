@@ -305,8 +305,12 @@ Shader "PianoGlass/LiquidGlass"
                     float2 roomUv = RoomUV(i.positionWS, bend, roomFade);
                     half k = (half)roomFade * _Room;
                     half3 room = (half3)RoomColour(roomUv);
+                    // Over the real room the edge needs far less glow and milk
+                    // than over plain passthrough (9:41's ramp is only ~0.05
+                    // in linear light), so one set of tokens serves both.
+                    bevel *= 1.0 - 0.78 * k;
                     half3 camBody = room * (1.0 - _Lift) + half3(0.92, 0.94, 0.97) * (_Lift + _TopGlow * y01 * 0.5)
-                                  + half3(0.86, 0.89, 0.93) * milk;
+                                  + half3(0.86, 0.89, 0.93) * milk * 0.3;
                     camBody *= 1.0 - saturate(inner);
                     body = lerp(body, camBody, k);
                     alpha = lerp(alpha, 1.0, k);
