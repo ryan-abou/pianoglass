@@ -13,6 +13,7 @@ project. Add a word the first time it comes up.
 - **billboard**: a flat picture that turns every frame to face your eyes, like a sunflower following the sun. PianoGlass example: the soft halo around the Meta button glow.
 - **bitrate**: how much data each second of video gets; more means sharper pictures and a bigger file. PianoGlass example: the README footage was recorded at 20 Mbps so fast-falling notes stay sharp.
 - **blur**: smearing what is behind a surface so it goes soft, like frosted bathroom glass. PianoGlass example: Liquid Glass would blur the room behind a panel, but the app can't see the room until camera access is allowed after P5.
+- **BPM**: beats per minute, how fast the beat goes. PianoGlass example: a MIDI file says its own BPM, and the tempo setting plays it slower or faster than that.
 - **branch**: a separate copy of the work where changes can be tried without touching the safe version. PianoGlass example: `drop-template-packages` holds the package removal until it passes on the headset, while `main` stays the version that works.
 - **build**: turning the Unity project into an app the headset can run. PianoGlass example: `.\build.ps1` makes the APK and takes about 6 to 12 minutes.
 - **calibration bias**: the steady extra shift the app adds after every fresh calibration, learned from how far you nudged the keys last time. PianoGlass example: on the Quest 3 it is about 14 mm toward you, because the touches always land that far from where your eye sees the keys.
@@ -64,6 +65,7 @@ project. Add a word the first time it comes up.
 - **poke**: pressing a button that floats in the air by pushing a fingertip through it. PianoGlass example: poking "Play" on the song panel starts the song.
 - **pooling**: reusing a small set of objects over and over instead of making a new one each time, like a restaurant washing plates instead of buying new ones. PianoGlass example: the highway reuses a few dozen note slabs as notes scroll by, instead of one per note in the song.
 - **PR (pull request)**: a request on GitHub to merge a branch into `main`, where you can see every change before it goes in. PianoGlass example: a PR that says "Closes #1" closes issue #1 by itself when it is merged.
+- **rate limit**: a website refusing more requests for a while when one computer asks too fast, like a shop letting in only so many people a minute. PianoGlass example: downloading many song files in a row can hit one, so a script waits a few seconds between them.
 - **ray**: a straight line pointed out from a controller or a hand, like a laser pointer, to reach things too far to touch. PianoGlass example: point your hand at the song picker and a ray shows; pinch to press the button it is on.
 - **recenter**: holding the Meta button so the headset resets which way is "forward". PianoGlass example: a recenter moves the room's coordinates, and the anchor brings the keys back onto the piano.
 - **release build**: the normal build a tester gets, with debugging tools off. PianoGlass example: `.\build.ps1` makes one; today it still uses the older calibration, not the anchored one.
@@ -74,6 +76,7 @@ project. Add a word the first time it comes up.
 - **tag**: a name stuck on one commit so you can find it again, like a bookmark. PianoGlass example: `milestone-slice-playable` marks the first version where a song could be played.
 - **tempo map**: the list of where every beat of a song falls in seconds, worked out once from the MIDI file. PianoGlass example: it keeps bar lines on the notes in a song that slows down part-way.
 - **test**: a small piece of code that checks another piece of code gives the right answer. PianoGlass example: 727 tests check things like the scoring and calibration maths without opening the headset.
+- **text encoding**: the rule for turning letters into bytes and back. PianoGlass example: the app reads a MIDI song title one byte per letter, so an "ä" in a title has to be saved as one byte or it shows up as two odd letters.
 - **texture**: a picture the graphics chip paints onto a surface. PianoGlass example: the colour ring is a texture the app paints in code when Settings opens, so it needs no new shader.
 - **tick**: the small step of time a MIDI file counts in, a slice of one beat. PianoGlass example: the Minuet file uses 480 ticks per beat.
 - **tokens**: the named look settings (colours, sizes, glow) every panel reads from one place. PianoGlass example: `GlassTokens.asset` holds how dark the glass is, so a tuning round changes one file.
