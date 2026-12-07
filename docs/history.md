@@ -2,7 +2,15 @@
 
 Batch plans, round results and the state of the project as CLAUDE.md said it, moved out word for word on 2026-11-07. Calibration rounds are in `docs/calibration-rounds.md`.
 
-## Visual overhaul, round 20 (built 2026-12-06, not tested yet): 9:41 glass
+## Visual overhaul, round 20 (2026-12-07): 8 pass, 9:41 glass
+
+Ryan ran all 8 checklist items on the Quest 3 (development build) and all passed: the
+camera popup, no swim when turning fast, picture the right way up with matching colours,
+Auto switching without flicker, Light and Dark kept after a relaunch, the glass digits,
+smooth play and the no-camera fallback. Frame rate with the camera glass on: 71.6, 71.1
+and 71.3 fps over three songs (worst frame 69 ms). Logs and the APK are in
+`Milestones/2026-12-06-overhaul-round20/`; the tester visit's logs and attempts (round 19
+build) are in `Milestones/2026-12-04-overhaul-round19/logs-pulled-2026-12-06/`.
 
 Ryan wants the glass to look like Apple's "9:41" picture (`picked/02-liquid-glass-numbers.jpg`)
 with text that still reads. Measured from the picture: the glass hardly darkens what is behind

@@ -257,6 +257,11 @@ Ryan's eyes-closed test (Twinkle at 50%, eyes closed, playing only by the click;
 median press minus beat in real ms from the attempt files), not from phone videos. This
 is a deliberate test, not scores from normal play, so it fits the rule below.
 
+Visual overhaul (branch `visual-overhaul`, rounds 18-20, `docs/history.md`): round 20
+passed on the Quest 3 on 2026-12-07 (9:41 camera glass, Auto/Light/Dark menu glass, glass
+digits, ~71 fps). The room camera is now allowed in the study build. Not merged into
+`main` yet.
+
 After that, the board's To do column, top to bottom. When Ryan says
 "do Batch X", follow "How a batch runs" in `docs/history.md`. Ask Ryan before
 creating any new issue.
