@@ -112,7 +112,7 @@ asked for while waiting opens in front of you after the recenter.
 On the first launch the **first-time setup** (#43, 2026-12-03) comes up centred
 over the keys (in front of you before any keys are placed), one step a screen, poked or pressed with the ray: the room's light (Bright
 or Dim, which picks the menu glass), how you will play (With my piano, or Without
-a piano for no-piano mode), placing the keys ("Start" steps the panel aside for the
+a piano for no-piano mode), placing the keys ("Move to calibration" steps the panel aside for the
 usual calibration below; keys placed on an earlier launch offer "Next" or "Place
 again"), and a first song ("Pick a song" opens the song list). Back goes one step
 back. While a step is on show, a trigger pull never counts as a calibration touch,

@@ -120,7 +120,7 @@ namespace PianoGlass.UI
             return root;
         }
 
-        /// <summary>Placing the keys: what to touch, then Start. Or, placed
+        /// <summary>Placing the keys: what to touch, then Move to calibration. Or, placed
         /// on an earlier launch, Next and Place again.</summary>
         private Transform BuildKeys(Transform root, bool placed)
         {
@@ -164,7 +164,7 @@ namespace PianoGlass.UI
                 _g.Button(root, new Vector2(right - 120f - 10f - 70f, RowY), new Vector2(140f, 40f), "Place again", place, out _, false, 15f);
             }
             else
-                _g.Button(root, new Vector2(right - 60f, RowY), new Vector2(120f, 40f), "Start", () => StartPressed?.Invoke(), out _, true, 15f);
+                _g.Button(root, new Vector2(right - 110f, RowY), new Vector2(220f, 40f), "Move to calibration", () => StartPressed?.Invoke(), out _, true, 15f);
             return root;
         }
 

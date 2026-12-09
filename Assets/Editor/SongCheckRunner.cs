@@ -296,7 +296,7 @@ namespace PianoGlass.EditorTools
                                  step, "the keys step");
             if (_failed != null) yield break;
             bool placed = FirstRunSetup.PageForCheck == SetupPage.KeysPlaced;
-            if (!Check(PressNamed(placed ? "Place again" : "Start"), step, "no Start")) yield break;
+            if (!Check(PressNamed(placed ? "Place again" : "Move to calibration"), step, "no Move to calibration")) yield break;
             yield return null;
             if (!Check(FirstRunSetup.PageForCheck == null, step, "the setup stayed up while placing the keys")) yield break;
 

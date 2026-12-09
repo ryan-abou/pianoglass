@@ -13,7 +13,7 @@ namespace PianoGlass.UI
     ///
     /// While a step is on show, calibration holds its captures (a trigger
     /// pulled off a tile must not count as touching a key), and the status
-    /// strip, the song list and the Connect popup wait. "Start" on the keys
+    /// strip, the song list and the Connect popup wait. "Move to calibration" on the keys
     /// step hands over to the usual calibration with its prompts; once the
     /// keys are placed and confirmed the setup comes back for the last step.
     /// It comes up centred over the keys (PanelSpots) and stays put; a far
