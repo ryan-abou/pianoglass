@@ -5,7 +5,7 @@ real 88-key piano seen through passthrough; a USB MIDI keyboard provides
 ground-truth input. Built by one student developer, ~14 hours a week.
 
 The product claim is **feedback, not price**: a video cannot tell you that you
-played D instead of D♯, or that bar 9 is where you keep falling apart. It also
+played D instead of D♯, or that bar 9 is the one you keep getting wrong. It also
 has to **look and feel finished**: every menu and panel is **Liquid Glass**
 (the highway grid is the one exception). A feature that does neither is cut.
 

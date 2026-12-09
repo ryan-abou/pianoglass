@@ -117,7 +117,7 @@ namespace PianoGlass.Song
         }
 
         /// <summary>1-based bar number of a song time; anything before 0
-        /// (the lead-in) is bar 1. "Bar 9 is where you fall apart" is in these
+        /// (the lead-in) is bar 1. "Bar 9 is the one you keep getting wrong" is in these
         /// units, so they match how a player counts.</summary>
         public int BarOf(double songTime) => TempoMap.BarOf(songTime);
 
