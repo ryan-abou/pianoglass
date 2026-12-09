@@ -31,9 +31,9 @@ them. Tempo, metronome, wait mode and memory fade are song panel buttons only.
 | Play / pause | A | `OvrSongTransport` | |
 | Restart from the top and play | left Y | `OvrSongTransport`, `SongTransport` | Also how a practice loop is left; the song panel's Restart does the same. Not while the left grip is held (that Y is recording mode's) |
 | Start a practice loop | right controller ray + right trigger on the results card's "Loop bars" button | `ResultsCard` → `PracticeLoop` | The button shows when a bar is under 75%: that bar, and a neighbour under 90% |
-| Choose bars to loop | right controller ray + right trigger on a bar pill | `ResultsCard`, `BarSelection` | One pill, then another for a range; the suggestion's button becomes "Loop bars 3–5". The same pill again, alone, clears it |
+| Choose bars to loop | right controller ray + right trigger on a bar pill in More info | `ResultsCard`, `BarSelection` | The bar pills moved into More info in the overhaul (2026-12-03). One pill, then another for a range; the suggestion's button becomes "Loop bars 3–5". The same pill again, alone, clears it |
 | Press a results card button (Retry, Songs, More/Less info, the suggestion's button) | right controller ray + right trigger | `OvrUiPointer`, `GlassButton` | Stopgap until hand poke (Phase 4). The ray shows only while a button is pressable, or on a panel's glass; the trigger goes to calibration unless the ray is on a button or a panel |
-| Open the song picker | right controller ray + right trigger on the results card's Songs button | `ResultsCard` → `SongPicker` | The picker also opens by itself at launch, once the keys are placed |
+| Open the song picker | right controller ray + right trigger on the results card's Songs button | `ResultsCard` → `SongPicker` | The picker also opens by itself at launch, once the keys are placed (after the first-time setup, on a first launch) |
 | Pick a song | right controller ray + right trigger on a picker row | `SongPicker` → `CurrentSong` | Then the hand (next row), unless the song's hands are unknown: then it loads at once with All notes. Loads stopped at the top; press play as usual. Greyed rows can't be pressed. Songs from your own Songs folder have a "Your song" tag (#40) |
 | Choose which hand to practice | right controller ray + right trigger on Left, Right or Both in the picker's "Which hand?" step, after a song (#39) | `SongPicker` | The last choice is lit. Both: every note scored, each in its own hand's colour (#11). Back returns to the list |
 | Next or previous page of songs | right controller ray + right trigger on Prev or Next | `SongPicker` | Five songs a page. Only there when there are more than five |
@@ -72,11 +72,16 @@ within 4 cm, press as the fingertip pushes through the face, then pull back
 1.5 cm to press again. The controller ray keeps working alongside.
 
 Every panel (song panel, settings, song picker, results card, status panel,
-checklist) can be **pinched and moved** (`PanelGrabber`, `GrabbablePanel`,
-2026-11-14). Pinch its glass or edge and it stays in your hand the way you hold
-it, so turning the wrist tilts it. A panel out of reach shows a ray from your
-hand when you point at it: pinch with the ray on a button to press it, or on
-the glass to move the panel, pulling your hand back to bring it closer. Where
+checklist, first-time setup, piano popup) can be **moved by its grab bar**
+(`PanelGrabber`, `GrabbablePanel`, 2026-11-14; bar only since round 18, when a
+pinch that just missed a button moved the panel). The bar is a short pill under
+the panel, lit while your hand or the ray is on it, and it only shows while
+panels can be moved. Pinch the bar and the panel stays in your hand the way you
+hold it, so turning the wrist tilts it. A pinch on the glass itself does
+nothing. A panel out of reach shows a ray from your hand when you point at it:
+pinch with the ray on a button to press it, or on the bar to move the panel,
+pulling your hand back to bring it closer. A far pinch on the colour ring or a
+slider holds on and drags it until the fingers open. Where
 you put a panel is saved relative to the keys, so it comes back there after a
 relaunch and moves with the keys when they are nudged. Off while a song plays,
 so a thumb passing under can't grab anything. A held panel follows your wrist,
@@ -86,9 +91,9 @@ hand stops being tracked, the panel stays still for up to a second. Letting go:
 once the fingers are clearly apart, the panel goes back to where it was the moment
 they began to open, so it never slides while you let go (2026-11-20).
 
-With a controller in hand, point the right controller's ray at a panel's glass (not a
-button) and hold the right trigger to move it the same way as a far pinch; let go of
-the trigger to put it down. Only once the keys are calibrated and no Middle C fix is
+With a controller in hand, point the right controller's ray at a panel's grab bar and
+hold the right trigger to move it the same way as a far pinch; let go of the trigger to
+put it down. Only once the keys are calibrated and no Middle C fix is
 waiting, so the trigger still places calibration points.
 
 A held panel never leans sideways. It snaps straight up once within 2.5 degrees
@@ -104,22 +109,39 @@ Until the launch recenter is done (#17), no panel shows at all, only the
 recenter banner: before it they would all be a piano width off. A checklist
 asked for while waiting opens in front of you after the recenter.
 
+On the first launch the **first-time setup** (#43, 2026-12-03) comes up centred
+over the keys (in front of you before any keys are placed), one step a screen, poked or pressed with the ray: the room's light (Bright
+or Dim, which picks the menu glass), how you will play (With my piano, or Without
+a piano for no-piano mode), placing the keys ("Move to calibration" steps the panel aside for the
+usual calibration below; keys placed on an earlier launch offer "Next" or "Place
+again"), and a first song ("Pick a song" opens the song list). Back goes one step
+back. While a step is on show, a trigger pull never counts as a calibration touch,
+and the status strip, the song list and the Connect popup wait for it. It shows
+once; development builds can run it again from Settings.
+
 | Control | Without controllers | Where |
 |---|---|---|
 | Play / pause, restart | Song panel buttons (left end of the keyboard) | `SongPanel` |
-| Tempo −/+, metronome, wait mode, memory fade | Song panel buttons, only while stopped or paused | `SongPanel` |
+| Tempo −/+, metronome, wait mode, memory fade | Song panel: the round − and + on the tempo bar, then the Metronome, Wait mode and Fade chips. Only while stopped or paused (their labels fade while a song plays) | `SongPanel` |
 | Songs, hand switch | Song panel "Songs", then poke the picker | `SongPanel`, `SongPicker` |
-| Settings | Song panel "Settings": shown in the song panel's place | `SettingsPanel` |
-| Calibrate | Settings "Calibrate", then pick up the right controller: touch the middle of the front edge of A0, then C8, with its tip and pull the trigger (about 1 mm; the sideways part of the learned offset is not kept, since it is only where along the edge the tip went). Backup with no controller: press and hold A0 and C8 at their front edges with one index finger (about 1 cm; the keys are levelled afterwards) | `OvrCalibrationInput`, `HandCalibration` |
-| Looks right | Settings "Looks right" | `SettingsPanel` |
-| Middle C fix | Settings "Middle C fix", then touch the middle of the front edge of Middle C with the right controller's tip and pull the trigger. Controller only since 2026-11-21: by hand it moved the keys 12-19 mm by itself | `OvrCalibrationInput` |
-| Nudge, turn, clear nudge | Settings nudge pad: 2 mm or 0.2 deg per poke, saved each time | `SettingsPanel` |
-| Display mode | Settings "Display" | `SettingsPanel` |
-| Move or tilt a panel | Pinch it and move your hand, or point at it from afar and pinch its glass. With a controller: ray on its glass, hold the right trigger | `PanelGrabber` |
+| Settings | Song panel "Settings": shown in the song panel's place, three tabs (Play, Keys, Look). The top edge stays put when you change tab; "Done" closes it | `SettingsPanel` |
+| What shows while playing | Settings, Play tab: switches for Accuracy, Combo (on at first), Score and Hit words (off at first), saved | `SettingsPanel`, `PlayDisplay` |
+| Metronome volume | Settings, Play tab: a slider you drag (finger, far pinch, controller ray with the trigger held, or the mouse); the knob follows smoothly and the volume is saved when you let go. The dots mark the old 5 steps; the fourth is the old loudness | `SettingsPanel`, `Metronome` |
+| Calibrate | Settings, Keys tab, "Calibrate", then pick up the right controller: touch the middle of the front edge of A0, then C8, with its tip and pull the trigger (about 1 mm; the sideways part of the learned offset is not kept, since it is only where along the edge the tip went). Backup with no controller: press and hold A0 and C8 at their front edges with one index finger (about 1 cm; the keys are levelled afterwards) | `OvrCalibrationInput`, `HandCalibration` |
+| Looks right | Settings, Keys tab, "Looks right" (lit while the keys wait for it) | `SettingsPanel` |
+| Middle C fix | Settings, Keys tab, "Middle C fix", then touch the middle of the front edge of Middle C with the right controller's tip and pull the trigger. Controller only since 2026-11-21: by hand it moved the keys 12-19 mm by itself | `OvrCalibrationInput` |
+| Nudge, turn, clear nudge | Settings, Keys tab: the nudge pad is laid out as seen from the bench (Further at the top, Nearer at the bottom, Left/Right in the middle, Turn in the top corners, Down/Up in the bottom ones), 2 mm or 0.2 deg per poke, saved each time; "Clear nudge" next to Middle C fix | `SettingsPanel` |
+| Display mode | Settings, Play tab, "Keys light up": All, Faint, Next notes, Edges (FullOverlay, Translucent, ActiveKeysOnly, EdgeMarkers), saved | `SettingsPanel` |
+| Menu glass | Settings, Look tab: Auto, Light (milky glass, dark text) or Dark (clear glass, white text), saved. Auto picks Light in a bright room from the room camera, or from the setup room answer without the camera | `SettingsPanel`, `GlassTokens`, `RoomCamera` |
+| Note colours (#10) | Settings, Look tab: tap a colour (left hand, right hand, correct, wrong, missed), then drag the knob round the colour ring and pick Soft, Normal or Bold. Drag with a fingertip touching the ring, the controller ray with the right trigger held, or the mouse in the editor. Notes change as you drag; saved when you let go. Similar colours are allowed: small dots outside the ring show where your other colours are. Missed always uses faded colours | `SettingsPanel`, `NoteColours` |
+| Note colour presets | Settings, Look tab, "Start from a preset": Classic, Ocean, Sunset, Forest, Colour-blind safe. Sets all five colours at once | `SettingsPanel`, `NoteColours` |
+| Move or tilt a panel | Pinch its grab bar (the short pill under it) and move your hand, or point at the bar from afar and pinch. With a controller: ray on the bar, hold the right trigger | `PanelGrabber` |
 | Press a button out of reach | Point at it (a ray shows) and pinch | `PanelGrabber` |
-| Put every panel back | Settings "Reset panels" | `GrabbablePanel` |
+| Put every panel back | Settings, Look tab, "Put panels back" | `GrabbablePanel` |
 | Recenter (the keys a piano width off at launch, #17) | Look at your palm, pinch and hold | Quest system gesture |
-| Passthrough, test checklist, recording mode (development builds) | Settings buttons | `SettingsPanel` |
+| Passthrough, test checklist, recording mode (development builds) | Settings, Keys tab, the "Testing" row | `SettingsPanel` |
+| Run the first-time setup again (development builds) | Settings, Keys tab, "Run setup again" under the Testing row | `SettingsPanel`, `FirstRunSetup` |
+| Results card | Retry, Songs and More info under the card; the suggestion's button on it. More info (Less info to shut it) holds the bar pills to choose bars to loop (each named by its bars, "5–8", with its worst bar's accuracy; two rows past 8 pills; ringed only once you tap one), the note counts, the timing spread (in wait mode a line saying timing isn't scored) and recent attempts | `ResultsCard` |
 
 A key press only counts as a calibration touch while hands are tracked, so a
 controller tip that presses a key never counts twice. Hand touches learn their

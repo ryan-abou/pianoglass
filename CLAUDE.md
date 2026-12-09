@@ -5,7 +5,7 @@ real 88-key piano seen through passthrough; a USB MIDI keyboard provides
 ground-truth input. Built by one student developer, ~14 hours a week.
 
 The product claim is **feedback, not price**: a video cannot tell you that you
-played D instead of D♯, or that bar 9 is where you keep falling apart. It also
+played D instead of D♯, or that bar 9 is the one you keep getting wrong. It also
 has to **look and feel finished**: every menu and panel is **Liquid Glass**
 (the highway grid is the one exception). A feature that does neither is cut.
 
@@ -256,6 +256,11 @@ that stops playing logs a `[Perf]` frame rate line there. Set the metronome late
 Ryan's eyes-closed test (Twinkle at 50%, eyes closed, playing only by the click; the
 median press minus beat in real ms from the attempt files), not from phone videos. This
 is a deliberate test, not scores from normal play, so it fits the rule below.
+
+Visual overhaul (branch `visual-overhaul`, rounds 18-20, `docs/history.md`): round 20
+passed on the Quest 3 on 2026-12-07 (9:41 camera glass, Auto/Light/Dark menu glass, glass
+digits, ~71 fps). The room camera is now allowed in the study build. Merged into `main`
+on 2026-12-09 (PR #63), with the setup's Start button renamed "Move to calibration".
 
 After that, the board's To do column, top to bottom. When Ryan says
 "do Batch X", follow "How a batch runs" in `docs/history.md`. Ask Ryan before

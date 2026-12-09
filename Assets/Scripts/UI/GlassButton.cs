@@ -30,11 +30,35 @@ namespace PianoGlass.UI
         private Canvas _canvas;
         private CanvasGroup[] _groups;
         private Color _fill;
+        private GlassStyle? _follow;
+        private bool _followDarker;
         private bool _hovered;
         private float _pressedUntil = -1f;
         private Vector3 _restPosition;
 
         public Button Button => _button;
+
+        /// <summary>Set for a control you drag (the colour ring): each frame
+        /// a pointer holds it, the world point it is at. Pointers call
+        /// <see cref="DragTo"/> while held and <see cref="EndDrag"/> on letting go.</summary>
+        public System.Action<Vector3> Dragged;
+        public System.Action DragEnded;
+        public bool Draggable => Dragged != null;
+
+        public void DragTo(Vector3 world) => Dragged?.Invoke(world);
+        public void EndDrag() => DragEnded?.Invoke();
+
+        /// <summary>Where a ray crosses this button's plane, even off its
+        /// rect: a drag keeps going when the pointer slips past the edge.</summary>
+        public bool TryPlane(Ray ray, out Vector3 point)
+        {
+            var rect = (RectTransform)transform;
+            var plane = new Plane(rect.forward, rect.position);
+            point = default;
+            if (!plane.Raycast(ray, out float d) || d <= 0f) return false;
+            point = ray.GetPoint(d);
+            return true;
+        }
 
         /// <summary>On a panel that is always up (the song panel): it doesn't
         /// switch the controller ray on by itself being pressable, or the ray
@@ -53,10 +77,38 @@ namespace PianoGlass.UI
             SetFill(fill);
         }
 
+        /// <summary>A fill of the row or pill layer's own (dark glass) tint
+        /// follows that layer from then on, so the button turns with light
+        /// and dark glass and with the room camera (2026-12-06).</summary>
         public void SetFill(Color fill)
         {
             _fill = fill;
+            GlassTokens t = _glass != null ? _glass.Tokens : null;
+            _follow = t == null ? (GlassStyle?)null
+                : fill == t.pill.tint ? GlassStyle.Pill
+                : fill == t.row.tint ? GlassStyle.Row
+                : (GlassStyle?)null;
+            _followDarker = false;
             Apply();
+        }
+
+        /// <summary>A button off any panel takes the panel layer's body, live;
+        /// <paramref name="darker"/> (the main action) is a grey a step darker
+        /// on dark glass.</summary>
+        public void FollowLayer(GlassStyle style, bool darker)
+        {
+            _follow = style;
+            _followDarker = darker;
+            Apply();
+        }
+
+        private Color Rest()
+        {
+            GlassTokens t = _glass != null ? _glass.Tokens : null;
+            if (_follow == null || t == null) return _fill;
+            Color c = t.Layer(_follow.Value).tint;
+            if (_followDarker && !GlassTokens.IsLight) c = new Color(0.30f, 0.32f, 0.36f, Mathf.Max(c.a, 0.80f));
+            return c;
         }
 
         public void SetHovered(bool hovered)
@@ -94,12 +146,17 @@ namespace PianoGlass.UI
         /// <summary>The pointer pressed it.</summary>
         public void Press()
         {
-            ShowPress();
+            // Something you drag doesn't sink in: it would move under the pointer.
+            if (!Draggable) ShowPress();
             _button.onClick.Invoke();
         }
 
         private void ShowPress()
         {
+            // Where it sits now, not where it was built: the song list moves
+            // its rows after building them, and a pressed row used to spring
+            // back onto another one (round 18).
+            if (_pressedUntil < 0f) _restPosition = transform.localPosition;
             _pressedUntil = Time.unscaledTime + PressSeconds;
             transform.localPosition = _restPosition + new Vector3(0f, 0f, PressDepth);
         }
@@ -114,17 +171,25 @@ namespace PianoGlass.UI
         private void Apply()
         {
             if (_glass == null) return;
-            Color c = _fill;
-            if (_hovered) c = new Color(Mathf.Lerp(c.r, 1f, 0.15f), Mathf.Lerp(c.g, 1f, 0.15f),
+            Color c = Rest();
+            // A drag control (the colour ring) has an invisible glass square
+            // round it: lit on hover, it would show as a pale box.
+            if (_hovered && !Draggable) c = new Color(Mathf.Lerp(c.r, 1f, 0.15f), Mathf.Lerp(c.g, 1f, 0.15f),
                                         Mathf.Lerp(c.b, 1f, 0.15f), Mathf.Clamp01(c.a + HoverLift));
             _glass.SetTint(c);
         }
 
-        private void OnEnable() => Active.Add(this);
+        private void OnEnable()
+        {
+            Active.Add(this);
+            GlassTokens.RoomChanged += Apply;
+            Apply();
+        }
 
         private void OnDisable()
         {
             Active.Remove(this);
+            GlassTokens.RoomChanged -= Apply;
             _hovered = false;
             Apply();
             if (_pressedUntil >= 0f)

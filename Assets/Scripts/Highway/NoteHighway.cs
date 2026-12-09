@@ -430,7 +430,8 @@ namespace PianoGlass.Highway
                 }
 
                 bool visible = height > 0f && opacity > 0f &&
-                               (!(clock.Loop is LoopRange loop) || loop.Holds(note.StartTime));
+                               (!(clock.Loop is LoopRange loop) || loop.Holds(note.StartTime)) &&
+                               !(clock.HideNotesBefore is double hide && note.StartTime < hide - 1e-6);
                 if (!visible) continue;
 
                 Slab slab = SlabFor(index, note, key.Width, mine);

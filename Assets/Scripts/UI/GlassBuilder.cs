@@ -11,7 +11,7 @@ namespace PianoGlass.UI
     /// nothing is looked up and everything matches the picker. Canvas units are
     /// millimetres (scale 0.001); positions are from the panel's centre.
     /// </summary>
-    public sealed class GlassBuilder
+    public sealed partial class GlassBuilder
     {
         public const float PanelDepth = 0.002f, RowDepth = 0.0014f, PillDepth = 0.001f;
         public const int OrderPanel = -6, OrderRow = -5, OrderPill = -3;
@@ -21,15 +21,44 @@ namespace PianoGlass.UI
         public static readonly Color OnFill = new Color(0.40f, 0.68f, 0.95f, 0.55f);
 
         public readonly TMP_FontAsset Font;
-        public readonly Material TextMaterial, GlassMaterial;
+        public readonly Material GlassMaterial;
         public readonly GlassTokens Tokens;
-        public readonly Color Primary, Secondary;
+        private readonly Material _darkText;
 
-        public GlassBuilder(SongPicker style)
+        /// <summary>Text colours for the glass as it is now: white on dark
+        /// glass, dark on light glass (2026-12-06). Read when text is made;
+        /// GlassThemeText recolours what exists when the look flips.</summary>
+        public Color Primary => Tokens != null ? Tokens.TextPrimary
+            : GlassTokens.IsLight ? GlassTokens.DefaultTextPrimaryLight : GlassTokens.DefaultTextPrimary;
+        public Color Secondary => Tokens != null ? Tokens.TextSecondary
+            : GlassTokens.IsLight ? GlassTokens.DefaultTextSecondaryLight : GlassTokens.DefaultTextSecondary;
+
+        /// <summary>The soft dark shadow under white text; dark text on light
+        /// glass takes the font's plain material instead.</summary>
+        public Material TextMaterial => GlassTokens.IsLight && Font != null ? Font.material : _darkText;
+
+        /// <summary>The glass digits' material (GlassDigits.shader, 2026-12-06),
+        /// for the big numbers: the grade, the accuracy, the countdown. None
+        /// means they stay ordinary text.</summary>
+        public Material DigitMaterial { get; set; }
+
+        /// <summary>Draws a big number as glass digits, when there are any.</summary>
+        public void Digits(TMP_Text text)
         {
-            (Font, TextMaterial, GlassMaterial, Tokens) = style.Style;
-            Primary = Tokens != null ? Tokens.textPrimary : GlassTokens.DefaultTextPrimary;
-            Secondary = Tokens != null ? Tokens.textSecondary : GlassTokens.DefaultTextSecondary;
+            if (DigitMaterial != null && text != null) text.fontSharedMaterial = DigitMaterial;
+        }
+
+        public GlassBuilder(SongPicker style) : this(style.Style)
+        {
+            DigitMaterial = style.DigitMaterial;
+        }
+
+        /// <summary>From the parts themselves: the overhaul preview, in the
+        /// editor, where there is no song picker to ask.</summary>
+        public GlassBuilder((TMP_FontAsset font, Material text, Material glass, GlassTokens tokens) parts)
+        {
+            (Font, _darkText, GlassMaterial, Tokens) = parts;
+            GlassThemeText.Remember(_darkText, Tokens);
         }
 
         /// <summary>A world-space canvas with panel glass, built inactive.</summary>

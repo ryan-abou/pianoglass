@@ -5,13 +5,15 @@ using PianoGlass.Transport;
 namespace PianoGlass.UI
 {
     /// <summary>
-    /// Moves and tilts panels (#5), and presses buttons on panels out of reach:
-    ///   - near: pinch the panel's glass or edge and move the hand. The panel
+    /// Moves and tilts panels (#5), and presses buttons on panels out of reach.
+    /// Since round 18 a panel is picked up only by its grab bar (GrabbablePanel):
+    /// a pinch on the glass that just missed a button used to move it.
+    ///   - near: pinch the grab bar and move the hand. The panel
     ///     stays in the hand the way you hold it, so turning the wrist tilts it.
     ///   - far: a ray comes out of the hand when it points at a panel. Pinch
-    ///     with the ray on a button to press it, or on the glass to move the
+    ///     with the ray on a button to press it, or on the grab bar to move the
     ///     panel; pulling the hand back while holding brings the panel closer.
-    ///   - controller: the right controller's ray on a panel's glass, hold the
+    ///   - controller: the right controller's ray on a grab bar, hold the
     ///     trigger to move it the same way (Ryan, 2026-11-20).
     /// Poking a button (HandPokePointer) still presses it; a hand holding a
     /// panel doesn't poke.
@@ -32,6 +34,9 @@ namespace PianoGlass.UI
         /// <summary>Near grab, mm: over the outline within this, and from this
         /// far in front of the face to <see cref="NearBehindMm"/> behind it.</summary>
         private const float NearMarginMm = 30f, NearFrontMm = 60f, NearBehindMm = 40f;
+        /// <summary>Mm round the grab bar that still count as on it: a hand
+        /// near it, and the ray from afar.</summary>
+        private const float BarNearMm = 15f, BarRayMm = 8f;
         /// <summary>Metres: the far ray reaches this far.</summary>
         private const float RayReach = 3f;
         /// <summary>A far panel comes this many times as far as the hand is pulled back.</summary>
@@ -55,6 +60,10 @@ namespace PianoGlass.UI
             public PanelPose.Snap Snap;
             public int Losses;
             public GlassButton Hovered;
+            public GrabbablePanel HotBar;
+            /// <summary>A drag control (the colour ring, a slider) pinched from
+            /// afar: it follows the hand ray until the fingers open.</summary>
+            public GlassButton Dragging;
             public LineRenderer Line;
         }
 
@@ -64,6 +73,10 @@ namespace PianoGlass.UI
         private KeyboardCalibration _calibration;
         private CalibrationFlowController _flow;
         private Transform _head;
+
+        /// <summary>Panels can be moved now (not while a song plays or before
+        /// the launch recenter): their grab bars show.</summary>
+        public static bool MovingAllowed { get; private set; } = true;
 
         /// <summary>Hand <paramref name="h"/> is holding a panel: it doesn't poke.</summary>
         public static bool Holding(int h) =>
@@ -156,6 +169,7 @@ namespace PianoGlass.UI
             if (_head == null && Camera.main != null) _head = Camera.main.transform;
             TrackedHands hands = TrackedHands.Instance;
             bool off = SongRunning || LaunchResync.WaitingForRecenter;
+            MovingAllowed = !off;
             for (int h = 0; h < 2; h++) Step(h, hands, off);
             StepController(off);
 
@@ -179,6 +193,12 @@ namespace PianoGlass.UI
                            hands.TryHandPose(h, out wrist);
             bool hasRay = tracked && hands.TryPointer(h, out ray);
             double now = Time.realtimeSinceStartupAsDouble;
+
+            if (s.Dragging != null)
+            {
+                Drag(s, tracked, hasRay, ray, gap, now);
+                return;
+            }
 
             if (s.Held != null)
             {
@@ -207,6 +227,7 @@ namespace PianoGlass.UI
                     }
                 }
                 SetHover(s, null);
+                SetHotBar(s, s.Held);
                 DrawRay(s, false, ray, 0f, s.Held != null && s.Far && hasRay);
                 return;
             }
@@ -215,30 +236,68 @@ namespace PianoGlass.UI
             GrabbablePanel near = null, far = null;
             GlassButton button = null;
             float farDistance = 0f;
+            bool farOnBar = false;
             if (tracked)
             {
                 near = Nearest(point, out bool close);
-                // A hand right at a panel pokes or grabs it; the ray is for out of reach.
-                if (!close && hasRay) far = Pointed(ray, out farDistance, out button);
+                // A hand right at a panel pokes it or takes its bar; the ray is for out of reach.
+                if (!close && hasRay) far = Pointed(ray, out farDistance, out button, out farOnBar);
             }
+            GrabbablePanel bar = near ?? (farOnBar ? far : null);
+            SetHotBar(s, bar);
 
-            if (s.Pinch.Update(tracked, pinching, near != null || far != null, Time.unscaledDeltaTime) == PinchGrab.Step.Start)
+            if (s.Pinch.Update(tracked, pinching, bar != null || button != null, Time.unscaledDeltaTime) == PinchGrab.Step.Start)
             {
                 if (button != null)
                 {
                     s.Pinch.Release();
                     button.Press();
                     Debug.Log($"[Hands] pinched '{button.name}' from afar");
+                    if (button.Draggable)
+                    {
+                        // Round 18: a far pinch only tapped the colour ring.
+                        s.Dragging = button;
+                        s.Hold.Begin(gap, now);
+                        if (button.TryPlane(ray, out Vector3 at)) button.DragTo(at);
+                        SetHover(s, button);
+                        DrawRay(s, true, ray, Vector3.Distance(ray.origin, at), false);
+                        return;
+                    }
                 }
-                else
+                else if (bar != null)
                 {
-                    Begin(s, near ?? far, near == null, wrist, ray, point);
+                    Begin(s, bar, near == null, wrist, ray, point);
                     s.Hold.Begin(gap, now);
                 }
+                else s.Pinch.Release();
             }
 
             SetHover(s, s.Held == null ? button : null);
             DrawRay(s, hasRay && s.Held == null && far != null, ray, farDistance, false);
+        }
+
+        /// <summary>A far-pinched drag control follows the hand ray while the
+        /// pinch holds, judged by PinchHold as a held panel is.</summary>
+        private static void Drag(HandState s, bool tracked, bool hasRay, Ray ray, float gap, double now)
+        {
+            GlassButton d = s.Dragging;
+            PinchHold.Step step = d.IsPressable ? s.Hold.Update(tracked, gap, now, Time.unscaledDeltaTime) : PinchHold.Step.End;
+            if (step == PinchHold.Step.End)
+            {
+                s.Dragging = null;
+                d.EndDrag();
+                SetHover(s, null);
+                DrawRay(s, false, ray, 0f, false);
+                Debug.Log($"[Hands] let go of '{d.name}'");
+                return;
+            }
+            float distance = 0f;
+            if (step == PinchHold.Step.Hold && hasRay && d.TryPlane(ray, out Vector3 at))
+            {
+                d.DragTo(at);
+                distance = Vector3.Distance(ray.origin, at);
+            }
+            DrawRay(s, hasRay && distance > 0f, ray, distance, false);
         }
 
         /// <summary>The right controller: its ray on a panel's glass, the
@@ -257,23 +316,27 @@ namespace PianoGlass.UI
             }
             else if (tracked && !onButton && TriggerFree)
             {
-                GrabbablePanel panel = Pointed(ray, out float d, out GlassButton b);
+                // The ray on a panel keeps the trigger off calibration; only
+                // the grab bar picks it up.
+                GrabbablePanel panel = Pointed(ray, out float d, out GlassButton b, out bool onBar);
                 if (panel != null && b == null)
                 {
                     ControllerRayEnd = ray.GetPoint(d);
-                    if (down) Begin(s, panel, true, new Pose(ray.origin, Quaternion.identity), ray, ray.origin);
+                    if (down && onBar) Begin(s, panel, true, new Pose(ray.origin, Quaternion.identity), ray, ray.origin);
                 }
                 else panel = null;
+                SetHotBar(s, onBar ? panel : null);
                 ControllerOnPanel = panel != null;
                 return;
             }
+            SetHotBar(s, s.Held);
             ControllerOnPanel = s.Held != null;
             if (s.Held != null) ControllerRayEnd = s.Held.Current.position;
         }
 
-        /// <summary>The visible panel whose face the pinch is closest to, not
-        /// counting a pinch over a button. <paramref name="close"/>: the hand
-        /// is at some panel, button or not.</summary>
+        /// <summary>The visible panel whose grab bar the pinch is at, nearest
+        /// first. <paramref name="close"/>: the hand is at some panel or bar,
+        /// so the far ray stays off.</summary>
         private static GrabbablePanel Nearest(Vector3 point, out bool close)
         {
             GrabbablePanel best = null;
@@ -281,11 +344,12 @@ namespace PianoGlass.UI
             close = false;
             foreach (GrabbablePanel p in GrabbablePanel.All)
             {
-                if (!p.IsVisible || !p.Over(point, NearMarginMm, out float front)) continue;
+                if (!p.IsVisible) continue;
+                if (p.Over(point, NearMarginMm, out float atPanel) && atPanel <= NearFrontMm && atPanel >= -NearBehindMm)
+                    close = true;
+                if (!p.OverBar(point, BarNearMm, out float front)) continue;
                 if (front > NearFrontMm || front < -NearBehindMm) continue;
                 close = true;
-                // Up close a button is for poking: grab the glass around it or the edge.
-                if (OverButton(p, point)) continue;
                 if (best == null || Mathf.Abs(front) < Mathf.Abs(bestFront))
                 {
                     best = p;
@@ -295,33 +359,39 @@ namespace PianoGlass.UI
             return best;
         }
 
-        private static bool OverButton(GrabbablePanel panel, Vector3 point)
+        private static void SetHotBar(HandState s, GrabbablePanel panel)
         {
-            foreach (GlassButton b in GlassButton.All)
-            {
-                if (!b.IsPressable || !b.transform.IsChildOf(panel.transform)) continue;
-                var rect = (RectTransform)b.transform;
-                Vector3 l = rect.InverseTransformPoint(point);
-                Rect r = rect.rect;
-                if (l.x >= r.xMin - 4f && l.x <= r.xMax + 4f && l.y >= r.yMin - 4f && l.y <= r.yMax + 4f) return true;
-            }
-            return false;
+            if (s.HotBar == panel) return;
+            if (s.HotBar != null) s.HotBar.SetBarHot(false);
+            s.HotBar = panel;
+            if (panel != null) panel.SetBarHot(true);
         }
 
         /// <summary>The nearest visible panel the ray meets, and the button it
-        /// is on if any.</summary>
-        private static GrabbablePanel Pointed(Ray ray, out float distance, out GlassButton button)
+        /// is on if any, or whether it is on the panel's grab bar.</summary>
+        private static GrabbablePanel Pointed(Ray ray, out float distance, out GlassButton button, out bool onBar)
         {
             GrabbablePanel best = null;
             distance = RayReach;
             button = null;
+            onBar = false;
             foreach (GrabbablePanel p in GrabbablePanel.All)
-                if (p.IsVisible && p.TryRay(ray, out float d) && d < distance)
+            {
+                if (!p.IsVisible) continue;
+                if (p.TryRay(ray, out float d) && d < distance)
                 {
                     best = p;
                     distance = d;
+                    onBar = false;
                 }
-            if (best == null) return null;
+                if (p.TryBarRay(ray, BarRayMm, out float b) && b < distance)
+                {
+                    best = p;
+                    distance = b;
+                    onBar = true;
+                }
+            }
+            if (best == null || onBar) return best;
 
             float nearest = float.PositiveInfinity;
             foreach (GlassButton b in GlassButton.All)

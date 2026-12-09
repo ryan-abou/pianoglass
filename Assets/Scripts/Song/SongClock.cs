@@ -73,6 +73,17 @@ namespace PianoGlass.Song
         /// <summary>Drawn somewhere other than <see cref="SongTime"/> right now.</summary>
         public bool IsGliding => Glide.HasValue;
 
+        /// <summary>Notes that start before this are not drawn: while a
+        /// resume count-in rolls the highway in, the ones before the spot it
+        /// comes back to were played already (round 18). Cleared once they
+        /// are well past, and by any seek, loop, wrap or restart.</summary>
+        public double? HideNotesBefore { get; private set; }
+
+        /// <summary>Seconds of song after the hidden notes before they may show again.</summary>
+        private const double HideFor = 4.0;
+
+        public void HideBefore(double? songTime) => HideNotesBefore = songTime;
+
         /// <summary>Which time through the loop this is, from 1; 0 with no loop.</summary>
         public int LoopPass => Loop.HasValue ? Wraps - _wrapsAtLoopStart + 1 : 0;
 
@@ -185,6 +196,7 @@ namespace PianoGlass.Song
 
             // Stops on the hold, and never jumps back to one behind it.
             if (SongTime > HoldAt) SongTime = System.Math.Max(before, HoldAt);
+            if (HideNotesBefore is double hide && SongTime > hide + HideFor) HideNotesBefore = null;
 
             // Subtracting the pass length, not setting WrapTo, keeps whatever
             // the frame overshot by, so a loop drifts no more than the clock.
@@ -194,6 +206,7 @@ namespace PianoGlass.Song
                 {
                     SongTime -= loop.PassLength;
                     Wraps++;
+                    HideNotesBefore = null;
                 }
             }
         }
@@ -203,6 +216,7 @@ namespace PianoGlass.Song
         public void StartLoop(LoopRange loop)
         {
             Glide = null;
+            HideNotesBefore = null;
             Loop = loop;
             _loopFade = new MemoryFade();
             _wrapsAtLoopStart = Wraps;
@@ -220,6 +234,7 @@ namespace PianoGlass.Song
         public void Seek(double seconds)
         {
             Glide = null;
+            HideNotesBefore = null;
             SongTime = seconds;
         }
 
@@ -245,6 +260,7 @@ namespace PianoGlass.Song
         public void Restart()
         {
             Glide = null;
+            HideNotesBefore = null;
             Loop = null;
             _loopFade = null;
             SongFade?.ClearHelp();

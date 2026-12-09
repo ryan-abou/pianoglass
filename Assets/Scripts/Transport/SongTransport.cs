@@ -67,8 +67,9 @@ namespace PianoGlass.Transport
 
         private readonly ResumeCountdown _countdown = new ResumeCountdown();
         /// <summary>The count-in's glide back: from where it was paused to the beat.</summary>
-        private double _rewindFrom, _rewindTo;
-        private bool _rewinding;
+        /// <summary>The count-in's roll: from where it was paused, in to where it plays again.</summary>
+        private double _rollFrom, _rollTo;
+        private bool _rolling;
         /// <summary>Played since the top: a stop now is a pause part-way.</summary>
         private bool _underWay;
 
@@ -128,11 +129,11 @@ namespace PianoGlass.Transport
 
         private void Update()
         {
-            if (_countdown.Running && _rewinding && clock != null) Glide();
+            if (_countdown.Running && _rolling && clock != null)
+                clock.ShowAt(_countdown.ShownAt(Now, _rollFrom, _rollTo, clock.TempoMultiplier));
             if (_countdown.Finished(Now) && clock != null)
             {
-                if (_rewinding) FinishGlide(); // done by now (it is under a beat); only a guard
-
+                _rolling = false;
                 clock.Play();
                 Debug.Log($"[Transport] resumed at t = {clock.SongTime:0.00}s after the countdown");
             }
@@ -146,18 +147,19 @@ namespace PianoGlass.Transport
         private void StartCountdown(string why)
         {
             SongData song = Song;
-            _rewinding = false;
+            double pausedAt = clock.SongTime;
+            _rollFrom = _rollTo = pausedAt;
             if (metronome != null && metronome.IsOn && song != null && song.TempoMap.HasBeats && clock.TempoMultiplier > 0f)
             {
-                double pausedAt = clock.SongTime;
                 ResumeCountdown.CountIn plan = ResumeCountdown.Plan(song.TempoMap, pausedAt, clock.TempoMultiplier);
                 double delay = metronome.OutputLatencySeconds;
                 _countdown.Start(Now, delay, plan.Step, plan.Beats);
 
-                // The highway glides back to the beat while the first beat shows.
-                _rewindFrom = pausedAt;
-                _rewindTo = plan.RewindTo;
-                _rewinding = _rewindTo < pausedAt - 1e-9;
+                // The song backs up to the beat now; the highway glides back
+                // further and rolls in with the count (round 18).
+                _rollTo = plan.RewindTo;
+                clock.RewindForResume(_rollTo);
+                StartRoll();
 
                 // A click with every beat, and one more on the beat the song
                 // comes back in on: its own, the "play now".
@@ -169,33 +171,31 @@ namespace PianoGlass.Transport
                 return;
             }
             _countdown.Start(Now);
+            StartRoll();
             Debug.Log($"[Transport] resume countdown ({why}) at t = {clock.SongTime:0.00}s");
         }
 
-        /// <summary>The highway scrolling back to the beat: only drawn, so
-        /// nothing it passes on the way is judged or lit. At the end the song
-        /// itself backs up (round 15).</summary>
-        private void Glide()
+        /// <summary>The highway rolls in to the resume spot over the count,
+        /// with the notes before it, already played, left out.</summary>
+        private void StartRoll()
         {
-            double p = _countdown.GlideProgress(Now);
-            if (p >= 1.0) FinishGlide();
-            else clock.ShowAt(_rewindFrom + (_rewindTo - _rewindFrom) * p);
-        }
-
-        private void FinishGlide()
-        {
-            _rewinding = false;
-            clock.RewindForResume(_rewindTo);
+            _rolling = true;
+            clock.HideBefore(_rollTo);
+            clock.ShowAt(_countdown.ShownAt(Now, _rollFrom, _rollTo, clock.TempoMultiplier));
         }
 
         private void CancelCountdown(string why)
         {
             if (!_countdown.Running) return;
             _countdown.Cancel();
-            // Mid-glide: drawn where it really is again. After it, the song
-            // stays backed up at the beat, and the next resume starts there.
-            if (_rewinding && clock != null) clock.ShowAt(null);
-            _rewinding = false;
+            // Drawn where it really is again: backed up at the beat, where
+            // the next resume starts.
+            if (_rolling && clock != null)
+            {
+                clock.ShowAt(null);
+                clock.HideBefore(null);
+            }
+            _rolling = false;
             if (metronome != null) metronome.StopCountIn();
             Debug.Log($"[Transport] resume countdown cancelled: {why}");
         }

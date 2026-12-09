@@ -1,5 +1,4 @@
 using System;
-using TMPro;
 using UnityEngine;
 using PianoGlass.Piano;
 using PianoGlass.Song;
@@ -8,9 +7,10 @@ using PianoGlass.Transport;
 namespace PianoGlass.UI
 {
     /// <summary>
-    /// The song panel (#5, F12 + F24): play/pause, restart, tempo, metronome,
-    /// wait mode, memory fade, songs and settings on Liquid Glass at the left
-    /// end of the keyboard, tipped back toward the player. Every button works
+    /// The song panel (#5, F12 + F24): the song and where it is, play/pause,
+    /// restart, songs, tempo, metronome, wait mode, memory fade and settings
+    /// on Liquid Glass at the left end of the keyboard, tipped back toward
+    /// the player. The glass is SongPanelView (overhaul picture 09). Every button works
     /// with a fingertip poke (HandPokePointer) or the controller ray, so a song
     /// can be run with the controllers put down.
     ///
@@ -24,12 +24,11 @@ namespace PianoGlass.UI
     {
         /// <summary>From A0's front edge, metres: left of the keyboard, a hand
         /// above it, clear of where hands rest.</summary>
-        private const float Leftward = 0.17f, Above = 0.13f, Nearer = 0.03f;
+        private const float Leftward = 0.20f, Above = 0.13f, Nearer = 0.03f;
         /// <summary>Tipped back so its face points up toward the eyes.</summary>
         private const float TiltDegrees = -30f;
 
-        private static readonly Vector2 Size = new Vector2(240f, 360f);
-        private const float Col = 56f, BtnW = 104f, BtnH = 48f;
+        private static Vector2 Size => SongPanelView.Size;
 
         public static SongPanel Instance { get; private set; }
 
@@ -42,10 +41,10 @@ namespace PianoGlass.UI
         private Metronome _metronome;
         private SongPicker _picker;
         private PracticeLoop _loop;
+        private CurrentSong _current;
 
         private RectTransform _canvas;
-        private TextMeshProUGUI _status, _playLabel;
-        private GlassButton _play, _restart, _songs, _slower, _faster, _metro, _wait, _fade, _settings;
+        private SongPanelView _view;
         private PianoKeyLayout _placedFor;
         private GrabbablePanel _grab;
         private string _shown;
@@ -72,6 +71,7 @@ namespace PianoGlass.UI
             _metronome = FindAnyObjectByType<Metronome>();
             _picker = FindAnyObjectByType<SongPicker>(FindObjectsInactive.Include);
             _loop = FindAnyObjectByType<PracticeLoop>();
+            _current = FindAnyObjectByType<CurrentSong>();
             if (_calibration == null || _transport == null || _clock == null || _picker == null)
             {
                 Debug.LogWarning("[SongPanel] off: no calibration, transport, clock or song picker in the scene");
@@ -83,38 +83,18 @@ namespace PianoGlass.UI
 
         private void Build(GlassBuilder g)
         {
-            _canvas = g.Canvas(transform, "SongPanelCanvas", Size);
-            Transform root = _canvas;
-            _status = g.Text(root, "Status", 15f, g.Secondary, TextAlignmentOptions.TopLeft,
-                             new Vector2(-Size.x * 0.5f + 16f, Size.y * 0.5f - 12f), Size.x - 32f);
-            // Two lines: playing or stopped, then a loop's pass or the fade step (#37).
-            ((RectTransform)_status.transform).sizeDelta = new Vector2(Size.x - 32f, 44f);
+            _canvas = g.Panel(transform, "SongPanelCanvas", Size);
+            _view = new SongPanelView(g, _canvas);
+            _view.PlayPressed += () => _transport.TogglePlayPause();
+            _view.RestartPressed += () => _transport.RestartAndPlay();
+            _view.SongsPressed += () => _picker.Open();
+            _view.TempoPressed += direction => _transport.StepTempo(direction);
+            _view.MetronomePressed += () => _transport.ToggleMetronome();
+            _view.WaitPressed += () => _transport.ToggleWaitMode();
+            _view.FadePressed += () => _transport.ToggleMemoryFade();
+            _view.SettingsPressed += () => SettingsPressed?.Invoke();
 
-            float y = Size.y * 0.5f - 86f;
-            _play = g.Pill(root, "PlayPause", new Vector2(0f, y), new Vector2(BtnW * 2f + 8f, BtnH), "Play",
-                           () => _transport.TogglePlayPause(), out _playLabel, 20f);
-            y -= BtnH + 10f;
-            _restart = g.Pill(root, "Restart", new Vector2(-Col, y), new Vector2(BtnW, BtnH), "Restart",
-                              () => _transport.RestartAndPlay(), out _);
-            _songs = g.Pill(root, "Songs", new Vector2(Col, y), new Vector2(BtnW, BtnH), "Songs", () => _picker.Open(), out _);
-            y -= BtnH + 10f;
-            _slower = g.Pill(root, "Slower", new Vector2(-Col, y), new Vector2(BtnW, BtnH), "Tempo -",
-                             () => _transport.StepTempo(-1), out _);
-            _faster = g.Pill(root, "Faster", new Vector2(Col, y), new Vector2(BtnW, BtnH), "Tempo +",
-                             () => _transport.StepTempo(+1), out _);
-            y -= BtnH + 10f;
-            _metro = g.Pill(root, "Metronome", new Vector2(-Col, y), new Vector2(BtnW, BtnH), "Metronome",
-                            () => _transport.ToggleMetronome(), out _, 15f);
-            _wait = g.Pill(root, "Wait", new Vector2(Col, y), new Vector2(BtnW, BtnH), "Wait mode",
-                           () => _transport.ToggleWaitMode(), out _, 15f);
-            y -= BtnH + 10f;
-            _fade = g.Pill(root, "Fade", new Vector2(-Col, y), new Vector2(BtnW, BtnH), "Memory fade",
-                           () => _transport.ToggleMemoryFade(), out _, 15f);
-            _settings = g.Pill(root, "Settings", new Vector2(Col, y), new Vector2(BtnW, BtnH), "Settings",
-                               () => SettingsPressed?.Invoke(), out _);
-
-            foreach (GlassButton b in new[] { _play, _restart, _songs, _slower, _faster, _metro, _wait, _fade, _settings })
-                b.AlwaysShown = true;
+            foreach (GlassButton b in _view.Buttons) b.AlwaysShown = true;
             _grab = GrabbablePanel.Add(_canvas.gameObject, "SongPanel", _calibration,
                                        () => { if (_placedFor != null) Place(_placedFor); });
         }
@@ -164,11 +144,16 @@ namespace PianoGlass.UI
         /// <summary>Settings was moved: this panel takes the same spot (bottom
         /// edges level, as in <see cref="PlaceLike"/>), so the two always share
         /// one place (Ryan, 2026-11-14).</summary>
-        public void TakePlaceFrom(Transform other, float otherHeightMm)
+        public void TakePlaceFrom(Transform other, float otherHeightMm) =>
+            TakePlaceFrom(other.position, other.rotation, otherHeightMm);
+
+        /// <summary>The same, for a panel <paramref name="otherHeightMm"/> tall
+        /// centred at <paramref name="position"/>.</summary>
+        public void TakePlaceFrom(Vector3 position, Quaternion rotation, float otherHeightMm)
         {
             if (_grab == null) return;
-            Vector3 position = other.position - other.up * ((otherHeightMm - Size.y) * 0.5f * 0.001f);
-            _grab.PutAt(new Pose(position, other.rotation));
+            Vector3 up = rotation * Vector3.up;
+            _grab.PutAt(new Pose(position - up * ((otherHeightMm - Size.y) * 0.5f * 0.001f), rotation));
         }
 
         /// <summary>A loop's bars and pass, and the memory fade step, moved
@@ -192,28 +177,33 @@ namespace PianoGlass.UI
         {
             SongTransport.State state = _transport.CurrentState;
             bool running = state == SongTransport.State.Playing || state == SongTransport.State.CountingIn;
-            bool metro = _metronome != null && _metronome.IsOn;
-            string practice = PracticeLine();
             bool counting = _transport.CountingDownToResume;
-            bool noPiano = SongTransport.NoPiano;
-            string key = $"{state}|{_clock.TempoMultiplier:0.00}|{metro}|{_transport.WaitMode}|{_clock.MemoryFadeOn}|{practice}|{counting}|{noPiano}";
+            SongData song = _current != null ? _current.Song : null;
+            int bars = song != null ? song.BarCount : 0;
+            int bar = song != null && bars > 0 ? song.BarOf(System.Math.Max(0.0, _clock.SongTime)) : 0;
+            int tempo = TempoStep.ToPercent(_clock.TempoMultiplier);
+
+            var view = new SongPanelState
+            {
+                Title = song != null ? song.Title : "No song",
+                Status = SongPanelText.Status(
+                    SongPanelText.State(counting, running, state == SongTransport.State.Finished),
+                    PracticeLine(), bar, bars),
+                Tempo = $"Tempo <b>{tempo}%</b>",
+                Running = running || counting,
+                Locked = running,
+                Metronome = _metronome != null && _metronome.IsOn,
+                Wait = _transport.WaitMode,
+                Fade = _clock.MemoryFadeOn,
+                NoPiano = SongTransport.NoPiano,
+                CanSlower = tempo > TempoStep.MinPercent,
+                CanFaster = tempo < TempoStep.MaxPercent,
+            };
+            string key = $"{view.Title}|{view.Status}|{view.Tempo}|{view.Running}|{view.Locked}|{view.Metronome}|" +
+                         $"{view.Wait}|{view.Fade}|{view.NoPiano}";
             if (key == _shown) return;
             _shown = key;
-
-            _playLabel.text = running || counting ? "Pause" : "Play";
-            _status.text = $"{(counting ? "Resuming" : running ? "Playing" : state == SongTransport.State.Finished ? "Finished" : "Stopped")}" +
-                           $"   {TempoStep.Label(_clock.TempoMultiplier)}" +
-                           (practice != null ? $"\n<size=87%>{practice}</size>" : "");
-            GlassBuilder.Set(_play, true);
-            GlassBuilder.Set(_restart, true);
-            GlassBuilder.Set(_songs, !running);
-            GlassBuilder.Set(_slower, !running);
-            GlassBuilder.Set(_faster, !running);
-            GlassBuilder.Set(_metro, !running, metro);
-            // Both go by what was played: nothing to go by without a piano (#44).
-            GlassBuilder.Set(_wait, !running && !noPiano, _transport.WaitMode);
-            GlassBuilder.Set(_fade, !running && !noPiano, _clock.MemoryFadeOn);
-            GlassBuilder.Set(_settings, !running);
+            _view.Show(view);
         }
     }
 }

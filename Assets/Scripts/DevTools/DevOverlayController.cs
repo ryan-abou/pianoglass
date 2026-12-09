@@ -91,6 +91,10 @@ namespace PianoGlass.DevTools
 
         private void Update()
         {
+            // The test info panel steps aside while the first-time setup is
+            // up: they shared the middle in round 18.
+            bool status = !_recording && !FirstRunSetup.Showing;
+            if (_statusPanel != null && _statusPanel.activeSelf != status) _statusPanel.SetActive(status);
             FollowRecenter();
             RestoreAtLaunch();
             if (!DevOverlays.ModifierHeld)

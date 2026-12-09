@@ -2,6 +2,63 @@
 
 Batch plans, round results and the state of the project as CLAUDE.md said it, moved out word for word on 2026-11-07. Calibration rounds are in `docs/calibration-rounds.md`.
 
+## Visual overhaul, round 20 (2026-12-07): 8 pass, 9:41 glass
+
+Ryan ran all 8 checklist items on the Quest 3 (development build) and all passed: the
+camera popup, no swim when turning fast, picture the right way up with matching colours,
+Auto switching without flicker, Light and Dark kept after a relaunch, the glass digits,
+smooth play and the no-camera fallback. Frame rate with the camera glass on: 71.6, 71.1
+and 71.3 fps over three songs (worst frame 69 ms). Logs and the APK are in
+`Milestones/2026-12-06-overhaul-round20/`; the tester visit's logs and attempts (round 19
+build) are in `Milestones/2026-12-04-overhaul-round19/logs-pulled-2026-12-06/`.
+
+Ryan wants the glass to look like Apple's "9:41" picture (`picked/02-liquid-glass-numbers.jpg`)
+with text that still reads. Measured from the picture: the glass hardly darkens what is behind
+it, blurs and bends it, and has a thin rim lit from above, with no shadow. On 2026-12-06 Ryan
+allowed the room camera in the study build, so the camera can supply that blur (this reverses
+"no camera until after P5" and "no room blur" from 2026-12-02; the consent form may need a
+camera line, which is Ryan's to sort out).
+
+- Camera glass: `RoomCamera` takes the left room camera's picture (30 fps), blurs it small and
+  gives it to every glass surface with the camera's pose, so the blur should stay put when the
+  head turns. Pictures stay on the GPU; only one averaged pixel is read back, for Auto.
+- Light from above like the picture, no drop shadow, glass digits for the grade, accuracy and
+  countdown.
+- Round 8 previews offered two ways to keep text readable: A, a soft shade behind text, or
+  B, light glass with dark text in bright rooms. Ryan picked B and asked for a light/dark
+  toggle: Settings > Look > Menu glass is now Auto, Light or Dark. Auto uses the camera's
+  brightness (with a 1.5 s hold), or the setup room answer without the camera.
+- No camera (permission denied): the old dense and lit bodies with the new light, and light
+  glass in a bright room.
+- Previews: `Docs/Visual References/previews/round9-2026-12-06-light-dark/`.
+
+## Visual overhaul, round 18 (2026-12-03): 5 pass, 3 fail
+
+First headset round of the overhaul (`visual-overhaul`, development build). Passed:
+the first-time setup, combo and best combo, the white wall and dark corner with both
+glass choices, unplugging mid-song, and Run setup again. Failed, and what was done
+(round 19 checks it):
+
+- Hands could not press the setup: it came up 0.85 m in front of the head, out of
+  reach, and a far pinch only aims at movable panels. The setup and the piano popup
+  now come up centred over the keys and take a far pinch; the test info panel and the
+  results card step aside for them.
+- A pressed song row sprang back to where it was built (the list's centre), on top of
+  another row. Fixed in `GlassButton`.
+- The colour ring and the slider could not be dragged with a far pinch: it only
+  tapped. A far pinch on a drag control now holds on until the fingers open, and the
+  slider is one smooth drag area (its hovered steps showed as a fat shadow).
+- A pinch that just missed a button moved the panel. Panels now move only by the grab
+  bar under each one (picture 04's bar, now on every panel).
+- Ryan's other notes, all done: the song list's best counts only full-speed runs
+  outside wait mode; More info says wait mode doesn't score timing; no bar is ringed
+  until tapped, and pills show their bar range in up to two rows; note colours fade
+  over 220 ms; the resume count rolls the highway in, with the notes already played
+  hidden.
+- The glass doesn't look airy enough. A real blur of the room needs camera access,
+  which stays off until after P5. An "airy" try (lighter, brighter edges) was rendered
+  for Ryan to choose; it costs some contrast on a white wall.
+
 ## Batches I and J, rounds 11-17 (2026-11-21 to 2026-11-22): merged 2026-12-01
 
 Release builds, one per round. The APKs and checklists are in

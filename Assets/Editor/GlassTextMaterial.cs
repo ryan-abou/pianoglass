@@ -30,12 +30,15 @@ namespace PianoGlass.EditorTools
                 mat.shader = font.material.shader;
                 mat.CopyPropertiesFromMaterial(font.material);
             }
+            // Darker and wider since the overhaul (2026-12-02), straight down
+            // rather than off to the side: white text on the clearer glass
+            // still reads over a white wall (the approved round 2 previews).
             mat.EnableKeyword("UNDERLAY_ON");
-            mat.SetColor("_UnderlayColor", new Color(0f, 0f, 0f, 0.55f));
-            mat.SetFloat("_UnderlayOffsetX", 0.35f);
-            mat.SetFloat("_UnderlayOffsetY", -0.5f);
-            mat.SetFloat("_UnderlayDilate", 0.15f);
-            mat.SetFloat("_UnderlaySoftness", 0.55f);
+            mat.SetColor("_UnderlayColor", new Color(0f, 0f, 0f, 0.90f));
+            mat.SetFloat("_UnderlayOffsetX", 0f);
+            mat.SetFloat("_UnderlayOffsetY", -0.25f);
+            mat.SetFloat("_UnderlayDilate", 0.6f);
+            mat.SetFloat("_UnderlaySoftness", 1f);
 
             if (existing != null)
             {

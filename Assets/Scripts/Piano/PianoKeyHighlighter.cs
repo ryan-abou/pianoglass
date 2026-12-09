@@ -689,7 +689,13 @@ namespace PianoGlass.Piano
         {
             var values = (DisplayMode[])Enum.GetValues(typeof(DisplayMode));
             int next = (Array.IndexOf(values, displayMode) + 1) % values.Length;
-            displayMode = values[next];
+            SetDisplayMode(values[next]);
+        }
+
+        /// <summary>Settings' "Keys light up" bar picks a mode directly.</summary>
+        public void SetDisplayMode(DisplayMode mode)
+        {
+            displayMode = mode;
 
             // Saved on every change, not on quit: a Quest app is usually
             // closed by the system without OnApplicationQuit ever running.

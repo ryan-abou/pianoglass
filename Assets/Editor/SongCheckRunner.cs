@@ -31,6 +31,9 @@ namespace PianoGlass.EditorTools
     {
         private const string StageKey = "PianoGlass.SongCheck.Stage";
         private const string HeadlessKey = "PianoGlass.SongCheck.Headless";
+        /// <summary>The editor's own "setup done", put back at the end: the
+        /// check clears it so the first-time setup runs.</summary>
+        private const string SetupKey = "PianoGlass.SongCheck.SetupDone";
 
         private const string ScenePath = "Assets/Scenes/SampleScene.unity";
         private const string GuessedFile = "zz-check-guessed.mid";
@@ -45,6 +48,10 @@ namespace PianoGlass.EditorTools
         {
             WriteOwnFiles();
             SessionState.SetInt(StageKey, 1);
+            // A first launch: the setup (#43) runs, and the check walks it.
+            SessionState.SetInt(SetupKey, PlayerPrefs.GetInt(SetupFlow.DoneKey, -1));
+            PlayerPrefs.DeleteKey(SetupFlow.DoneKey);
+            PlayerPrefs.Save();
             if (EditorApplication.isPlaying)
             {
                 StartStage();
@@ -157,6 +164,10 @@ namespace PianoGlass.EditorTools
         {
             SessionState.SetInt(StageKey, 0);
             RemoveOwnFiles();
+            int setup = SessionState.GetInt(SetupKey, -1);
+            if (setup >= 0) PlayerPrefs.SetInt(SetupFlow.DoneKey, setup);
+            else PlayerPrefs.DeleteKey(SetupFlow.DoneKey);
+            PlayerPrefs.Save();
             if (SessionState.GetBool(HeadlessKey, false))
             {
                 SessionState.SetBool(HeadlessKey, false);
@@ -261,6 +272,45 @@ namespace PianoGlass.EditorTools
             yield return WaitFor(() => !_calibration.NeedsPlayer, "calibrate", "the keys to be confirmed");
         }
 
+        /// <summary>Walks the first-time setup as a new player would: the
+        /// room light (the one already picked, so the editor's stays), Back
+        /// once, with the piano, placing the keys, then Pick a song.</summary>
+        private IEnumerator Setup()
+        {
+            const string step = "0 setup";
+            string room = GlassTokens.Room == RoomLight.Dim ? "Dim" : "Bright";
+            yield return WaitFor(() => FirstRunSetup.PageForCheck == SetupPage.Room, step, "the room step");
+            if (_failed != null) yield break;
+            if (!Check(!_picker.IsShowing, step, "the song list showed over the setup")) yield break;
+            if (!Check(PressNamed(room), step, $"no {room} tile")) yield break;
+            yield return WaitFor(() => FirstRunSetup.PageForCheck == SetupPage.Piano, step, "the piano step");
+            if (_failed != null) yield break;
+            if (!Check(PressNamed("Back"), step, "no Back")) yield break;
+            yield return WaitFor(() => FirstRunSetup.PageForCheck == SetupPage.Room, step, "Back to the room step");
+            if (_failed != null) yield break;
+            if (!Check(PressNamed(room), step, $"no {room} tile")) yield break;
+            yield return WaitFor(() => FirstRunSetup.PageForCheck == SetupPage.Piano, step, "the piano step again");
+            if (_failed != null) yield break;
+            if (!Check(PressNamed("With my piano"), step, "no With my piano tile")) yield break;
+            yield return WaitFor(() => FirstRunSetup.PageForCheck == SetupPage.KeysAsk || FirstRunSetup.PageForCheck == SetupPage.KeysPlaced,
+                                 step, "the keys step");
+            if (_failed != null) yield break;
+            bool placed = FirstRunSetup.PageForCheck == SetupPage.KeysPlaced;
+            if (!Check(PressNamed(placed ? "Place again" : "Move to calibration"), step, "no Move to calibration")) yield break;
+            yield return null;
+            if (!Check(FirstRunSetup.PageForCheck == null, step, "the setup stayed up while placing the keys")) yield break;
+
+            yield return Calibrate();
+            if (_failed != null) yield break;
+            yield return WaitFor(() => FirstRunSetup.PageForCheck == SetupPage.Song, step, "the first song step");
+            if (_failed != null) yield break;
+            if (!Check(!_picker.IsShowing, step, "the song list showed over the last step")) yield break;
+            if (!Check(PressNamed("Pick a song"), step, "no Pick a song")) yield break;
+            yield return null;
+            if (!Check(PlayerPrefs.GetInt(SetupFlow.DoneKey, 0) == 1 && !FirstRunSetup.Active, step, "setup not marked done")) yield break;
+            Ok("0 setup: room, Back, piano, keys, first song");
+        }
+
         private IEnumerator PlayThrough(string step, int mistakes = 0, int skip = 0, int max = int.MaxValue)
         {
             _transport.RestartAndPlay();
@@ -271,8 +321,8 @@ namespace PianoGlass.EditorTools
 
         private IEnumerator Sequence()
         {
-            // 1. Launch.
-            yield return Calibrate();
+            // 0. The first-time setup (#43), then 1. launch: placing the keys is its third step.
+            yield return Setup();
             if (_failed != null) yield break;
             yield return WaitFor(() => _picker.IsShowing, "1 launch", "the picker to open");
             if (_failed != null) yield break;
@@ -386,9 +436,84 @@ namespace PianoGlass.EditorTools
             _picker.Close();
             yield return null;
 
+            // 6b. Settings: a note colour from the ring, then a preset back.
+            yield return SettingsColours();
+            if (_failed != null) yield break;
+
             // 7. Stop and play again.
             SessionState.SetInt(StageKey, 2);
             EditorApplication.ExitPlaymode();
+        }
+
+        /// <summary>Presses the pressable button called <paramref name="name"/>, as a pointer would.</summary>
+        private static bool PressNamed(string name)
+        {
+            foreach (GlassButton b in GlassButton.All)
+            {
+                if (b.name != name || !b.IsPressable) continue;
+                b.Press();
+                return true;
+            }
+            return false;
+        }
+
+        private IEnumerator SettingsColours()
+        {
+            const string step = "6b settings";
+            var settings = UnityEngine.Object.FindAnyObjectByType<SettingsPanel>();
+            if (!Check(settings != null, step, "no settings panel")) yield break;
+            // The editor's own saved colours, put back afterwards.
+            string savedColours = PlayerPrefs.GetString(NoteColours.PrefKey, null);
+            string savedPreset = PlayerPrefs.GetString(NoteColours.PresetKey, null);
+            NotePalette palette = _current.Palette;
+            try
+            {
+                settings.Open();
+                yield return WaitFor(() => settings.IsShowing, step, "settings to show");
+                if (_failed != null) yield break;
+                SettingsView view = settings.View;
+
+                if (!Check(PressNamed("Look"), step, "no Look tab")) yield break;
+                yield return null;
+                if (!Check(PressNamed("Left hand"), step, "no Left hand row")) yield break;
+                yield return null;
+                if (!Check(view.Page == SettingsPage.Colour, step, $"on {view.Page}, not the colour ring")) yield break;
+
+                // Drag round to blue and let go, as a pointer does.
+                view.RingButton.DragTo(view.RingPoint(150f));
+                yield return null;
+                view.RingButton.DragTo(view.RingPoint(210f));
+                view.RingButton.EndDrag();
+                yield return null;
+                float hue = NoteColours.HueOf(palette.leftHand);
+                if (!Check(Mathf.Abs(hue - 210f) < 2f, step, $"left hand is at {hue:0} degrees, not 210")) yield break;
+                if (!Check(NotePalette.Active == palette, step, "the notes read another palette")) yield break;
+                if (!Check(PlayerPrefs.GetString(NoteColours.PresetKey, "") == NoteColours.Custom, step, "not saved as Custom"))
+                    yield break;
+
+                if (!Check(PressNamed("BackToLook"), step, "no back button")) yield break;
+                yield return null;
+                if (!Check(PressNamed("Presets"), step, "no presets row")) yield break;
+                yield return null;
+                if (!Check(view.Page == SettingsPage.Presets, step, $"on {view.Page}, not presets")) yield break;
+                if (!Check(PressNamed("Classic"), step, "no Classic row")) yield break;
+                yield return null;
+                if (!Check(palette.leftHand == NotePalette.DefaultLeftHand && view.Page == SettingsPage.Look, step,
+                           "Classic didn't bring the colours back")) yield break;
+
+                if (!Check(PressNamed("Done"), step, "no Done")) yield break;
+                yield return null;
+                if (!Check(!settings.IsShowing, step, "settings stayed open")) yield break;
+                Ok("6b settings: left hand dragged to blue and saved, Classic put it back");
+            }
+            finally
+            {
+                if (savedColours != null) PlayerPrefs.SetString(NoteColours.PrefKey, savedColours);
+                else PlayerPrefs.DeleteKey(NoteColours.PrefKey);
+                if (savedPreset != null) PlayerPrefs.SetString(NoteColours.PresetKey, savedPreset);
+                else PlayerPrefs.DeleteKey(NoteColours.PresetKey);
+                PlayerPrefs.Save();
+            }
         }
 
         private IEnumerator PlayFirstNotes(string step, int count)

@@ -32,7 +32,7 @@ namespace PianoGlass.EditorTools
         private const string TokensPath = "Assets/UI/GlassTokens.asset";
         private const string MaterialPath = "Assets/LiquidGlass.mat";
         private const string ShaderPath = "Assets/Shaders/LiquidGlass.shader";
-        private const int Width = 1920, Height = 1080;
+        internal const int Width = 1920, Height = 1080;
         private const float Mm = 0.001f;
         private static Material _textMaterial;
         /// <summary>The card's snap glow (left, right, bottom, top), from

@@ -11,8 +11,9 @@ namespace PianoGlass.Song
     /// are reserved: hand colours (F13) may never use them, or every note
     /// would look "hit".
     ///
-    ///   * Hit: the slab tints mint over FadeSeconds (~120 ms) -- quick
-    ///     enough to read as the press's result, soft enough not to flash.
+    ///   * Hit: the slab blends to the hit colour over FadeSeconds (220 ms;
+    ///     120 ms, mostly in the first frames, read as an instant switch in
+    ///     round 18) -- quick enough to read as the press's result.
     ///   * Missed: the slab greys to slate over the same fade.
     ///   * Wrong key: the pressed key pulses coral once, decaying over
     ///     WrongPulseSeconds. Nothing glows at rest.
@@ -23,7 +24,7 @@ namespace PianoGlass.Song
         public static Color Missed => NotePalette.Active != null ? NotePalette.Active.missed : NotePalette.DefaultMissed;
         public static Color Wrong => NotePalette.Active != null ? NotePalette.Active.wrong : NotePalette.DefaultWrong;
 
-        public const float FadeSeconds = 0.12f;
+        public const float FadeSeconds = 0.22f;
         public const float WrongPulseSeconds = 0.35f;
 
         /// <summary>A slab's colour <paramref name="secondsSinceJudged"/> after
@@ -48,13 +49,13 @@ namespace PianoGlass.Song
         }
 
         /// <summary>0 at the moment of judging, 1 once FadeSeconds have
-        /// passed, eased out so most of the change lands early.</summary>
+        /// passed, eased in and out so the colours in between show.</summary>
         public static float Fade(float seconds)
         {
             if (seconds <= 0f) return 0f;
             if (seconds >= FadeSeconds) return 1f;
             float t = seconds / FadeSeconds;
-            return 1f - (1f - t) * (1f - t);
+            return t * t * (3f - 2f * t);
         }
 
         /// <summary>How much coral to mix into a wrong key: full at the press,

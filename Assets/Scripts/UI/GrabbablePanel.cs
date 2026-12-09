@@ -15,6 +15,12 @@ namespace PianoGlass.UI
     /// saved spot wins over the panel's usual one, and only while the keys are
     /// placed: during a calibration the status panel still comes to your view.
     /// A panel with no key (the test checklist) can be moved but isn't saved.
+    ///
+    /// The grab bar (picture 04's, round 18): a short bar under the panel is
+    /// the only place to pick it up, so a pinch that misses a button by a
+    /// millimetre no longer moves the panel. Built here for every panel (the
+    /// song panel draws its own, which is used), kept centred under the
+    /// panel's glass, and shown only while panels can be moved.
     /// </summary>
     [DefaultExecutionOrder(1000)]
     public sealed class GrabbablePanel : MonoBehaviour
@@ -41,6 +47,16 @@ namespace PianoGlass.UI
         private float _rate;
 
         private readonly List<GlassPanel> _glass = new List<GlassPanel>();
+
+        /// <summary>Canvas mm: the bar's size, and how far its centre sits
+        /// below the panel's lowest glass.</summary>
+        public const float BarW = 90f, BarH = 10f, BarBelow = 20f;
+        public const string BarName = "GrabBar";
+        private static readonly Color BarTint = new Color(0.80f, 0.83f, 0.88f, 0.85f);
+        private static readonly Color BarHot = new Color(0.95f, 0.97f, 1f, 1f);
+        private GlassPanel _bar;
+        private Vector2 _barCentre;
+        private bool _barHot;
         private Rect _rect;
         private int _rectFrame = -1;
         private bool _anyGlass;
@@ -154,7 +170,7 @@ namespace PianoGlass.UI
             var corners = new Vector3[4];
             foreach (GlassPanel g in _glass)
             {
-                if (!g.enabled) continue;
+                if (!g.enabled || g == _bar || g.name == BarName) continue;
                 ((RectTransform)g.transform).GetWorldCorners(corners);
                 foreach (Vector3 c in corners)
                 {
@@ -178,6 +194,75 @@ namespace PianoGlass.UI
             Rect r = Outline;
             return l.x >= r.xMin - marginMm && l.x <= r.xMax + marginMm &&
                    l.y >= r.yMin - marginMm && l.y <= r.yMax + marginMm;
+        }
+
+        /// <summary>Over the grab bar, within <paramref name="marginMm"/>, and
+        /// how far in front of its face (mm).</summary>
+        public bool OverBar(Vector3 world, float marginMm, out float frontMm)
+        {
+            Vector3 l = transform.InverseTransformPoint(world);
+            frontMm = -l.z;
+            if (_bar == null || !_bar.enabled) return false;
+            return Mathf.Abs(l.x - _barCentre.x) <= BarW * 0.5f + marginMm &&
+                   Mathf.Abs(l.y - _barCentre.y) <= BarH * 0.5f + marginMm;
+        }
+
+        /// <summary>Where a ray meets the grab bar, within <paramref name="marginMm"/>.</summary>
+        public bool TryBarRay(Ray ray, float marginMm, out float distance)
+        {
+            var plane = new Plane(transform.forward, transform.position);
+            if (!plane.Raycast(ray, out distance) || distance <= 0f) return false;
+            return OverBar(ray.GetPoint(distance), marginMm, out _);
+        }
+
+        /// <summary>Lit while a hand or the ray is on the bar.</summary>
+        public void SetBarHot(bool hot)
+        {
+            if (_barHot == hot || _bar == null) return;
+            _barHot = hot;
+            _bar.SetTint(hot ? BarHot : BarTint);
+        }
+
+        /// <summary>The panel's own bar if it draws one, or a new one in the
+        /// panel's glass, once there is glass to copy.</summary>
+        private void EnsureBar()
+        {
+            if (_bar != null) return;
+            GlassPanel source = null;
+            foreach (GlassPanel g in GetComponentsInChildren<GlassPanel>(true))
+            {
+                if (g.name == BarName) { _bar = g; return; }
+                if (source == null && g.Material != null) source = g;
+            }
+            if (source == null) return;
+            var go = new GameObject(BarName, typeof(RectTransform));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(transform, false);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(BarW, BarH);
+            _bar = go.AddComponent<GlassPanel>();
+            _bar.Init(source.Material, source.Tokens, GlassStyle.Panel, Vector2.zero, 0.001f);
+            _bar.SetTint(BarTint);
+            _bar.SetRadius(BarH * 0.5f * 0.001f);
+            _bar.SetSortingOrder(GlassLayout.SortingOrder(GlassStyle.Panel));
+        }
+
+        /// <summary>Under the panel's glass, showing only while it can be moved.</summary>
+        private void PlaceBar()
+        {
+            EnsureBar();
+            if (_bar == null) return;
+            bool show = PanelGrabber.MovingAllowed && IsVisible;
+            if (show)
+            {
+                Rect r = Outline;
+                _barCentre = new Vector2(r.center.x, r.yMin - BarBelow);
+                Transform t = _bar.transform;
+                if (t.parent != transform) _barCentre = (Vector2)transform.InverseTransformPoint(t.position);
+                else t.localPosition = new Vector3(_barCentre.x, _barCentre.y, 0f);
+            }
+            if (_bar.enabled != show) _bar.enabled = show;
+            if (!show) SetBarHot(false);
         }
 
         /// <summary>Where a ray meets the panel's face inside its outline.</summary>
@@ -237,6 +322,7 @@ namespace PianoGlass.UI
 
         private void LateUpdate()
         {
+            PlaceBar();
             if (Held)
             {
                 Pose p = PanelPose.Smooth(Current, _target, Time.unscaledDeltaTime, _rate);

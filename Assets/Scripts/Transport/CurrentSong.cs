@@ -49,12 +49,19 @@ namespace PianoGlass.Transport
         {
             if (resultsCard == null) resultsCard = FindAnyObjectByType<ResultsCard>();
             if (transport == null) transport = FindAnyObjectByType<SongTransport>();
-            NotePalette.Active = palette;
             if (palette == null)
             {
                 palette = ScriptableObject.CreateInstance<NotePalette>();
                 Debug.LogError("[Songs] No note palette assigned -- run PianoGlass/Scene/Configure Songs.");
             }
+            else
+            {
+                // A copy: the player's colours (#10) change it, and changing
+                // the asset itself would save them into the project in the editor.
+                palette = Instantiate(palette);
+            }
+            NoteColours.LoadInto(palette);
+            NotePalette.Active = palette;
 
             MakeSongsFolder();
             RefreshLibrary();

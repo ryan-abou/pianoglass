@@ -36,6 +36,167 @@ namespace PianoGlass.Tests.EditMode
         }
 
         [Test]
+        public void QuadGrowsToHoldTheShadow()
+        {
+            // A 14 mm shadow dropped 5 mm: the quad reaches 21 mm past the glass.
+            Vector2 quad = GlassShape.QuadHalfMetres(new Vector2(0.3f, 0.2f), 0.014f, 0.005f);
+            Assert.AreEqual(0.3f + GlassShape.EdgeMargin + 0.019f, quad.x, 1e-6f);
+            Assert.AreEqual(0.2f + GlassShape.EdgeMargin + 0.019f, quad.y, 1e-6f);
+        }
+
+        [Test]
+        public void NoShadowMeansNoExtraQuad()
+        {
+            // The drop alone grows nothing: without a shadow there is nothing to hold.
+            Vector2 quad = GlassShape.QuadHalfMetres(new Vector2(0.3f, 0.2f), 0f, 0.005f);
+            Assert.AreEqual(0.3f + GlassShape.EdgeMargin, quad.x, 1e-6f);
+        }
+
+        [Test]
+        public void BrightRoomPanelReadsOnAWhiteWall()
+        {
+            // The Quest adds the app to the room in linear light: below about
+            // 70% cover a white wall stays light grey behind white text.
+            GlassTokens t = NewTokens();
+            Assert.GreaterOrEqual(t.panel.tint.a, 0.7f);
+            Object.DestroyImmediate(t);
+        }
+
+        [Test]
+        public void DimRoomPanelIsClearerAndLighter()
+        {
+            GlassTokens t = NewTokens();
+            Assert.Less(t.panelDim.tint.a, t.panel.tint.a, "the keys show through in a dim room");
+            Assert.Greater(t.panelDim.tint.grayscale, t.panel.tint.grayscale, "lighter than the room, like 9:41");
+            Object.DestroyImmediate(t);
+        }
+
+        [Test]
+        public void RoomLightPicksOnlyThePanelBody()
+        {
+            GlassTokens t = NewTokens();
+            try
+            {
+                RoomGlass.Off();
+                GlassTokens.Look = GlassLook.Dark;
+                GlassTokens.Room = RoomLight.Bright;
+                Assert.AreEqual(t.panel.tint, t.Layer(GlassStyle.Panel).tint);
+                GlassTokens.Room = RoomLight.Dim;
+                Assert.AreEqual(t.panelDim.tint, t.Layer(GlassStyle.Panel).tint);
+                Assert.AreEqual(t.row.tint, t.Layer(GlassStyle.Row).tint, "rows are the same in both rooms");
+                Assert.AreEqual(t.pill.tint, t.Layer(GlassStyle.Pill).tint, "pills are the same in both rooms");
+            }
+            finally
+            {
+                GlassTokens.Room = RoomLight.Bright;
+                Object.DestroyImmediate(t);
+            }
+        }
+
+        [Test]
+        public void LightGlassPicksTheLightLayersAndDarkText()
+        {
+            GlassTokens t = NewTokens();
+            try
+            {
+                GlassTokens.Look = GlassLook.Light;
+                Assert.IsTrue(GlassTokens.IsLight);
+                Assert.AreEqual(t.panelLight.tint, t.Layer(GlassStyle.Panel).tint);
+                Assert.AreEqual(t.rowLight.tint, t.Layer(GlassStyle.Row).tint);
+                Assert.AreEqual(t.pillLight.tint, t.Layer(GlassStyle.Pill).tint);
+                Assert.AreEqual(t.textPrimaryLight, t.TextPrimary);
+                Assert.Less(t.TextPrimary.grayscale, 0.2f, "dark text on light glass");
+                GlassTokens.Look = GlassLook.Dark;
+                Assert.AreEqual(t.textPrimary, t.TextPrimary);
+            }
+            finally
+            {
+                GlassTokens.Look = GlassLook.Dark;
+                Object.DestroyImmediate(t);
+            }
+        }
+
+        [Test]
+        public void AutoFollowsTheCameraElseTheSetupRoom()
+        {
+            Assert.IsTrue(GlassTokens.LightFor(GlassLook.Auto, false, false, RoomLight.Bright), "no camera, bright room");
+            Assert.IsFalse(GlassTokens.LightFor(GlassLook.Auto, false, true, RoomLight.Dim), "no camera, dim room");
+            Assert.IsFalse(GlassTokens.LightFor(GlassLook.Auto, true, false, RoomLight.Bright), "the camera sees a dim room");
+            Assert.IsTrue(GlassTokens.LightFor(GlassLook.Auto, true, true, RoomLight.Dim), "the camera sees a bright room");
+            Assert.IsFalse(GlassTokens.LightFor(GlassLook.Dark, true, true, RoomLight.Bright));
+            Assert.IsTrue(GlassTokens.LightFor(GlassLook.Light, false, false, RoomLight.Dim));
+        }
+
+        [Test]
+        public void CameraGlassHasFainterRowsAndPills()
+        {
+            GlassTokens t = NewTokens();
+            try
+            {
+                GlassTokens.Look = GlassLook.Dark;
+                RoomGlass.Set(Texture2D.blackTexture, Matrix4x4.identity, Color.white);
+                Assert.AreEqual(t.rowCamera.tint, t.Layer(GlassStyle.Row).tint);
+                Assert.AreEqual(t.pillCamera.tint, t.Layer(GlassStyle.Pill).tint);
+                Assert.Less(t.rowCamera.tint.a, t.row.tint.a);
+                Assert.Less(t.pillCamera.tint.a, t.pill.tint.a);
+            }
+            finally
+            {
+                RoomGlass.Off();
+                Object.DestroyImmediate(t);
+            }
+        }
+
+        [Test]
+        public void ChangingTheLookRedrawsOnlyOnARealChange()
+        {
+            int calls = 0;
+            void Count() => calls++;
+            GlassTokens.Look = GlassLook.Dark;
+            GlassTokens.RoomChanged += Count;
+            try
+            {
+                GlassTokens.Look = GlassLook.Light;
+                GlassTokens.Look = GlassLook.Light;
+                Assert.AreEqual(1, calls);
+            }
+            finally
+            {
+                GlassTokens.RoomChanged -= Count;
+                GlassTokens.Look = GlassLook.Dark;
+            }
+        }
+
+        [Test]
+        public void RoomChangedFiresOnlyOnARealChange()
+        {
+            int calls = 0;
+            void Count() => calls++;
+            GlassTokens.RoomChanged += Count;
+            try
+            {
+                GlassTokens.Room = RoomLight.Bright;   // already Bright
+                Assert.AreEqual(0, calls);
+                GlassTokens.Room = RoomLight.Dim;
+                GlassTokens.Room = RoomLight.Dim;
+                Assert.AreEqual(1, calls);
+            }
+            finally
+            {
+                GlassTokens.RoomChanged -= Count;
+                GlassTokens.Room = RoomLight.Bright;
+            }
+        }
+
+        [Test]
+        public void NoRainbowEdgeSinceV3()
+        {
+            GlassTokens t = NewTokens();
+            Assert.AreEqual(0f, t.chromaStrength);
+            Object.DestroyImmediate(t);
+        }
+
+        [Test]
         public void RadiusClampedToTheShorterHalf()
         {
             Assert.AreEqual(0.05f, GlassShape.ClampRadius(0.2f, new Vector2(0.3f, 0.05f)), 1e-6f);
@@ -53,8 +214,8 @@ namespace PianoGlass.Tests.EditMode
         public void TextColoursAreTheDesignHexes()
         {
             GlassTokens t = NewTokens();
-            Assert.AreEqual("E9EEF2", ColorUtility.ToHtmlStringRGB(t.textPrimary));
-            Assert.AreEqual("A3AEBA", ColorUtility.ToHtmlStringRGB(t.textSecondary));
+            Assert.AreEqual("F4F6F8", ColorUtility.ToHtmlStringRGB(t.textPrimary));
+            Assert.AreEqual("D3D9E0", ColorUtility.ToHtmlStringRGB(t.textSecondary));
             Object.DestroyImmediate(t);
         }
 

@@ -33,12 +33,13 @@ namespace PianoGlass.Tests.EditMode
         }
 
         [Test]
-        public void FadeTakesAbout120MsAndFrontLoadsTheChange()
+        public void FadeTakes220MsAndShowsTheColoursBetween()
         {
-            Assert.AreEqual(0.12f, OutcomeTint.FadeSeconds, 1e-6f);
+            Assert.AreEqual(0.22f, OutcomeTint.FadeSeconds, 1e-6f);
             Assert.AreEqual(0f, OutcomeTint.Fade(-0.05f));
-            Assert.AreEqual(0.75f, OutcomeTint.Fade(0.06f), 1e-5f); // ease-out: 3/4 done at half time
-            Assert.AreEqual(1f, OutcomeTint.Fade(0.12f));
+            Assert.AreEqual(0.5f, OutcomeTint.Fade(0.11f), 1e-5f); // eased in and out: half done at half time
+            Assert.AreEqual(0.15625f, OutcomeTint.Fade(0.055f), 1e-5f);
+            Assert.AreEqual(1f, OutcomeTint.Fade(0.22f));
         }
 
         [Test]

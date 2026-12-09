@@ -18,14 +18,26 @@ namespace PianoGlass.UI
         public float YawDegrees;
     }
 
-    /// <summary>The running score, as the strip shows it during a song.</summary>
-    public struct StripScore
+    /// <summary>The game side of the strip while a song plays (overhaul
+    /// pictures 01 and 02).</summary>
+    public struct StripPlay
     {
-        /// <summary>Wait mode: only right or wrong keys, no timing.</summary>
-        public bool PitchOnly;
-        public int Score;
         public double Accuracy;
-        public int Perfect, Great, Good, Miss, Wrong, Correct;
+        public int Combo, Score;
+        /// <summary>Wait mode: no timing, so no hit words.</summary>
+        public bool PitchOnly;
+        /// <summary>The last note's rating ("perfect", "miss"...), null before the first.</summary>
+        public string Rating, Note;
+        public bool Pressed;
+        public double ErrorMs;
+    }
+
+    /// <summary>One cell of the strip: a big value over a small label.
+    /// <see cref="Word"/> is a hit word, drawn smaller than a number.</summary>
+    public struct StripCell
+    {
+        public string Value, Label;
+        public bool Word;
     }
 
     /// <summary>
@@ -87,39 +99,51 @@ namespace PianoGlass.UI
             return string.Format(En, "Turned {0:0.00}° {1}", System.Math.Abs(yawDegrees), yawDegrees < 0f ? "left" : "right");
         }
 
-        /// <summary>The big line and the counts under it.</summary>
-        public static List<string> Score(StripScore s)
+        /// <summary>The hit words' colours: the outcome colours of the
+        /// approved picture.</summary>
+        public const string WordPerfect = "#3DDC97", WordGreat = "#66ADF2", WordGood = "#E8D48A", WordMiss = "#FF6B5B";
+
+        /// <summary>The cells to show, in order, for the switches in
+        /// Settings' Play tab (accuracy and combo on at first).</summary>
+        public static List<StripCell> Cells(StripPlay p, bool accuracy, bool combo, bool score, bool words)
         {
-            if (s.PitchOnly)
-                return new List<string>
+            var cells = new List<StripCell>();
+            if (accuracy)
+                cells.Add(new StripCell
                 {
-                    string.Format(En, "<size=150%><b>{0:0}%</b></size>", s.Accuracy),
-                    $"{Colour($"Correct {s.Correct}", Green)}   {Colour($"Wrong {s.Wrong}", Red)}",
-                };
-            return new List<string>
-            {
-                string.Format(En, "<size=150%><b>{0:N0}</b></size>   {1:0}%", s.Score, s.Accuracy),
-                $"{Colour($"Perfect {s.Perfect}", Green)}   {Colour($"Great {s.Great}", Blue)}   " +
-                $"{Colour($"Good {s.Good}", Yellow)}   {Colour($"Miss {s.Miss}", Red)}   {Colour($"Wrong {s.Wrong}", Red)}",
-            };
+                    Value = string.Format(En, "{0:0}<size=55%>%</size>", System.Math.Round(p.Accuracy, System.MidpointRounding.AwayFromZero)),
+                    Label = "accuracy",
+                });
+            if (combo) cells.Add(new StripCell { Value = p.Combo.ToString(En), Label = "combo" });
+            if (score) cells.Add(new StripCell { Value = p.Score.ToString("N0", En), Label = "score" });
+            if (words && !p.PitchOnly)
+                cells.Add(p.Rating == null
+                    ? new StripCell { Value = "–", Label = "last note" }
+                    : new StripCell { Value = HitWord(p.Rating), Label = HitDetail(p.Note, p.Pressed, p.ErrorMs), Word = true });
+            return cells;
         }
 
-        /// <summary>"PERFECT   C4   12 ms late". <paramref name="errorMs"/>
-        /// is positive when late, as the scoring files store it.</summary>
-        public static string LastHit(string rating, string note, bool pressed, double errorMs)
+        /// <summary>"Perfect" in its colour.</summary>
+        public static string HitWord(string rating)
         {
             string colour = rating switch
             {
-                "perfect" => Green,
-                "great" => Blue,
-                "good" => Yellow,
-                _ => Red,
+                "perfect" => WordPerfect,
+                "great" => WordGreat,
+                "good" => WordGood,
+                _ => WordMiss,
             };
-            string line = $"<b>{Colour(rating.ToUpperInvariant(), colour)}</b>   {note}";
-            if (!pressed) return line;
+            string word = string.IsNullOrEmpty(rating) ? "" : char.ToUpperInvariant(rating[0]) + rating.Substring(1);
+            return Colour(word, colour);
+        }
+
+        /// <summary>"C4  ·  8 ms late", "C4  ·  on time", or just the note for a miss.</summary>
+        public static string HitDetail(string note, bool pressed, double errorMs)
+        {
+            if (!pressed) return note;
             double ms = System.Math.Round(errorMs);
-            if (ms == 0) return line + "   right on time";
-            return line + string.Format(En, "   {0:0} ms {1}", System.Math.Abs(ms), ms > 0 ? "late" : "early");
+            if (ms == 0) return $"{note}  ·  on time";
+            return string.Format(En, "{0}  ·  {1:0} ms {2}", note, System.Math.Abs(ms), ms > 0 ? "late" : "early");
         }
 
         /// <param name="expected">The note that was due; null if none was.</param>

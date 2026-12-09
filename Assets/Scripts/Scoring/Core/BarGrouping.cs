@@ -86,6 +86,16 @@ namespace PianoGlass.Scoring
             return groups;
         }
 
+        /// <summary>More info's bar pills (overhaul picture 04, approved
+        /// 2026-12-02): a smooth coral to amber (70%) to mint (100%), bright
+        /// enough to carry a dark bar number.</summary>
+        public static Color Ramp(double accuracy)
+        {
+            Color coral = Hex(0xFF, 0x6B, 0x5B), amber = Hex(0xF2, 0xC2, 0x4F), mint = Hex(0x3D, 0xDC, 0x97);
+            float a = (float)Math.Max(0.0, Math.Min(100.0, accuracy));
+            return a <= 70f ? Color.Lerp(coral, amber, a / 70f) : Color.Lerp(amber, mint, (a - 70f) / 30f);
+        }
+
         public static Color ColourFor(double worstAccuracy) =>
             worstAccuracy >= 95.0 ? Colour95 :
             worstAccuracy >= 90.0 ? Colour90 :

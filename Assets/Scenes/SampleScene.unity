@@ -420,9 +420,6 @@ MonoBehaviour:
   heightAboveKeys: 0.27
   tiltDegrees: 0
   fallbackHeight: 1.2
-  invalidDistance: 0.8
-  invalidDrop: 0.15
-  invalidRefollowDegrees: 70
 --- !u!114 &257032937
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -570,7 +567,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.9137255, g: 0.93333334, b: 0.9490196, a: 1}
+  m_fontColor: {r: 0.95686275, g: 0.9647059, b: 0.972549, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -925,13 +922,6 @@ MonoBehaviour:
   clock: {fileID: 1285217052}
   calibration: {fileID: 2007997132}
   current: {fileID: 1643479668}
-  chordNoteA: 21
-  chordNoteB: 22
-  slowerNote: 23
-  fasterNote: 24
-  metronomeNote: 25
-  waitNote: 26
-  memoryFadeNote: 27
   metronome: {fileID: 1115035986}
 --- !u!4 &644933873
 Transform:
@@ -1038,7 +1028,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.9137255, g: 0.93333334, b: 0.9490196, a: 1}
+  m_fontColor: {r: 0.95686275, g: 0.9647059, b: 0.972549, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -1748,9 +1738,6 @@ MonoBehaviour:
   heightAboveKeys: 0.65
   tiltDegrees: 0
   fallbackHeight: 1.2
-  invalidDistance: 0.8
-  invalidDrop: 0.15
-  invalidRefollowDegrees: 70
 --- !u!114 &1156380848
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2248,6 +2235,56 @@ MonoBehaviour:
   edgeRenderingEnabled_: 0
   edgeColor_: {r: 1, g: 1, b: 1, a: 1}
   colorMapType: 0
+--- !u!1 &1389180712
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1389180714}
+  - component: {fileID: 1389180713}
+  m_Layer: 0
+  m_Name: RoomCamera
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1389180713
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1389180712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b526a2b11c328b46ae6a980e5fce47d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PianoGlass.UI.RoomCamera
+  blurMaterial: {fileID: 2100000, guid: 607ce3815c8dedb4bb5f5f99d8f5b2bf, type: 2}
+  gain: {r: 1, g: 1, b: 1, a: 1}
+  depth: 1.5
+  resolution: {x: 640, y: 480}
+  maxFramerate: 30
+  poseOneBehind: 1
+--- !u!4 &1389180714
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1389180712}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1409701142
 GameObject:
   m_ObjectHideFlags: 0
@@ -2411,9 +2448,6 @@ MonoBehaviour:
   heightAboveKeys: 0.5
   tiltDegrees: 15
   fallbackHeight: 1.2
-  invalidDistance: 0.8
-  invalidDrop: 0.15
-  invalidRefollowDegrees: 70
 --- !u!114 &1641546231
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2434,6 +2468,7 @@ MonoBehaviour:
   font: {fileID: 11400000, guid: 78fe0b7abd3366847af5e57f61dc3825, type: 2}
   textMaterial: {fileID: 2100000, guid: 9db6a86f3b7f23b46a70504a041bbd0e, type: 2}
   glassMaterial: {fileID: 2100000, guid: 12caf58afa1d3f94797270c64a710ab1, type: 2}
+  digitMaterial: {fileID: 2100000, guid: b25641a3423c03e4cba6f6e2adc386d6, type: 2}
 --- !u!114 &1641546232
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2829,7 +2864,6 @@ MonoBehaviour:
   showIdleKeys: 1
   idleWhiteKey: {r: 0.55, g: 0.6, b: 0.5, a: 1}
   idleBlackKey: {r: 0.16, g: 0.18, b: 0.14, a: 1}
-  pressedKey: {r: 0.66, g: 0.78, b: 0.49, a: 1}
   slabThickness: 0.004
   surfaceOffset: 0.001
   displayMode: 2
@@ -3065,3 +3099,4 @@ SceneRoots:
   - {fileID: 1641546234}
   - {fileID: 1409701144}
   - {fileID: 1076413426}
+  - {fileID: 1389180714}

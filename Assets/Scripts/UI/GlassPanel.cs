@@ -41,6 +41,7 @@ namespace PianoGlass.UI
         private float _builtScale = -1f;
         private Color? _tintOverride;
         private bool _plain;
+        private float? _radiusOverride;
         private int _sortingOrder;
         private CanvasGroup[] _groups;
         private float _fade = 1f;
@@ -62,9 +63,24 @@ namespace PianoGlass.UI
         private static readonly int RadiusId = Shader.PropertyToID("_Radius");
         private static readonly int FadeId = Shader.PropertyToID("_Fade");
         private static readonly int EdgeGlowId = Shader.PropertyToID("_EdgeGlow");
+        private static readonly int EdgeMilkId = Shader.PropertyToID("_EdgeMilk");
+        private static readonly int RimLightId = Shader.PropertyToID("_RimLight");
+        private static readonly int GlintId = Shader.PropertyToID("_Glint");
+        private static readonly int GlintPowerId = Shader.PropertyToID("_GlintPower");
+        private static readonly int InnerShadowId = Shader.PropertyToID("_InnerShadow");
+        private static readonly int ShadowStrengthId = Shader.PropertyToID("_ShadowStrength");
+        private static readonly int ShadowSizeId = Shader.PropertyToID("_ShadowSize");
+        private static readonly int ShadowOffsetId = Shader.PropertyToID("_ShadowOffset");
+        private static readonly int RoomId = Shader.PropertyToID("_Room");
+        private static readonly int LiftId = Shader.PropertyToID("_Lift");
+        private static readonly int RefractId = Shader.PropertyToID("_Refract");
+        private static readonly int RimFloorId = Shader.PropertyToID("_RimFloor");
+        private static readonly int RimBackId = Shader.PropertyToID("_RimBack");
+        private static readonly int RimTintId = Shader.PropertyToID("_RimTint");
         private Vector4 _edgeGlow;
 
         public GlassTokens Tokens => tokens;
+        public Material Material => glassMaterial;
         public GlassStyle Style => style;
 
         /// <summary>The snap glow per edge (x left, y right, z bottom, w top),
@@ -118,6 +134,15 @@ namespace PianoGlass.UI
             _builtScale = -1f;
         }
 
+        /// <summary>A corner radius of its own, metres, instead of the
+        /// layer's: a free button as round as a pill, a mini key. Null
+        /// returns to the token. Clamped so it always fits.</summary>
+        public void SetRadius(float? metres)
+        {
+            _radiusOverride = metres;
+            _builtScale = -1f;
+        }
+
         /// <summary>Draw before glass with a higher order, whatever the
         /// distances: a panel that slides out from behind another.</summary>
         public void SetSortingOrder(int order)
@@ -166,12 +191,18 @@ namespace PianoGlass.UI
         private void OnEnable()
         {
             if (_renderer != null) _renderer.enabled = _fade > 0f;
+            GlassTokens.RoomChanged += OnRoomChanged;
         }
 
         private void OnDisable()
         {
             if (_renderer != null) _renderer.enabled = false;
+            GlassTokens.RoomChanged -= OnRoomChanged;
         }
+
+        /// <summary>Dim or Bright changed: re-apply the layer on the next
+        /// LateUpdate (a panel's body differs between the two).</summary>
+        private void OnRoomChanged() => _builtScale = -1f;
 
         private void OnDestroy()
         {
@@ -215,7 +246,9 @@ namespace PianoGlass.UI
 
             rect.yMin -= _bottomExtension;
             Vector2 half = GlassShape.HalfSizeMetres(rect.size, metresPerUnit, paddingMetres);
-            BuildQuad(_mesh, half, metresPerUnit);
+            GlassTokens t = tokens != null ? tokens : Defaults;
+            bool shadowed = !_plain && t.Layer(style).shadow > 0f;
+            BuildQuad(_mesh, half, metresPerUnit, shadowed ? t.shadowSize : 0f, shadowed ? t.shadowDrop : 0f);
 
             // +z is away from the viewer on a Canvas, so "behind" is +z.
             _quad.localPosition = new Vector3(rect.center.x, rect.center.y, depthBehindMetres / metresPerUnit);
@@ -234,18 +267,26 @@ namespace PianoGlass.UI
                 _block.SetFloat(FresnelId, 0f);
                 _block.SetFloat(ChromaId, 0f);
                 _block.SetFloat(TopGlowId, 0f);
+                _block.SetFloat(EdgeMilkId, 0f);
+                _block.SetFloat(RimLightId, 0f);
+                _block.SetFloat(GlintId, 0f);
+                _block.SetFloat(InnerShadowId, 0f);
+                _block.SetFloat(ShadowStrengthId, 0f);
                 // Chart bars keep a small radius; a plain pill stays a pill.
                 if (style == GlassStyle.Row) _block.SetFloat(RadiusId, GlassShape.ClampRadius(0.002f, half));
             }
+            if (_radiusOverride.HasValue) _block.SetFloat(RadiusId, GlassShape.ClampRadius(_radiusOverride.Value, half));
             _renderer.SetPropertyBlock(_block);
         }
 
         /// <summary>The quad for glass of half size <paramref name="half"/>
         /// (metres): vertices in local units (metres / metresPerUnit), uv0 in
-        /// metres from the centre, which is what the shader's SDF works in.</summary>
-        public static void BuildQuad(Mesh mesh, Vector2 half, float metresPerUnit)
+        /// metres from the centre, which is what the shader's SDF works in.
+        /// A shadowed layer passes its shadow's reach so the quad holds it.</summary>
+        public static void BuildQuad(Mesh mesh, Vector2 half, float metresPerUnit,
+                                     float shadowMetres = 0f, float shadowDropMetres = 0f)
         {
-            Vector2 quad = GlassShape.QuadHalfMetres(half);
+            Vector2 quad = GlassShape.QuadHalfMetres(half, shadowMetres, shadowDropMetres);
             Vector2 u = quad / metresPerUnit;
             mesh.Clear();
             mesh.vertices = new[]
@@ -287,6 +328,20 @@ namespace PianoGlass.UI
             // The rainbow fringe belongs to the big surfaces; small ones
             // would turn it into noise.
             block.SetFloat(ChromaId, style == GlassStyle.Panel ? t.chromaStrength : t.chromaStrength * 0.4f);
+            block.SetFloat(EdgeMilkId, layer.edgeMilk);
+            block.SetFloat(RimLightId, layer.rimLight);
+            block.SetFloat(GlintId, layer.glint);
+            block.SetFloat(GlintPowerId, t.glintPower);
+            block.SetFloat(InnerShadowId, layer.innerShadow);
+            block.SetFloat(ShadowStrengthId, layer.shadow);
+            block.SetFloat(ShadowSizeId, t.shadowSize);
+            block.SetFloat(ShadowOffsetId, t.shadowDrop);
+            block.SetFloat(RoomId, layer.room);
+            block.SetFloat(LiftId, layer.lift);
+            block.SetFloat(RefractId, layer.refract);
+            block.SetFloat(RimFloorId, t.rimFloor);
+            block.SetFloat(RimBackId, t.rimBack);
+            block.SetFloat(RimTintId, t.rimTint);
             block.SetVector(HalfSizeId, new Vector4(half.x, half.y, 0f, 0f));
             block.SetFloat(RadiusId, GlassShape.RadiusFor(style, layer.cornerRadius, half));
         }

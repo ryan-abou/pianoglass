@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 using PianoGlass.Midi;
 using PianoGlass.Piano;
@@ -12,7 +11,8 @@ namespace PianoGlass.UI
     /// go on without one. PianoConnectionFlow decides; this feeds it the
     /// keyboard state every frame, pauses the song on an unplug, tells the
     /// transport about no-piano mode, and shows the popup on Liquid Glass
-    /// with its one button (controller ray or a poke).
+    /// with its one button (controller ray or a poke). The glass is
+    /// PianoPopupView (overhaul picture 10).
     ///
     /// It appears in front of the player when it comes up and stays there:
     /// it does not follow the head. The Connect popup waits until the keys
@@ -23,19 +23,35 @@ namespace PianoGlass.UI
     /// </summary>
     public sealed class PianoConnectionPanel : MonoBehaviour
     {
-        private static readonly Vector2 Size = new Vector2(560f, 250f);
-        private const float Distance = 0.75f, Drop = 0.12f;
 
         private readonly PianoConnectionFlow _flow = new PianoConnectionFlow();
         private SongTransport _transport;
         private KeyboardCalibration _calibration;
 
         private RectTransform _canvas;
-        private TextMeshProUGUI _title, _detail, _buttonLabel;
+        private PianoPopupView _view;
+        private static PianoConnectionPanel _instance;
+
+        /// <summary>A piano popup is up: the status strip, which shares the
+        /// view straight ahead, waits so the two never stack (round 14).</summary>
+        public static bool Showing { get; private set; }
+
+        /// <summary>The first-time setup's "Without a piano" (#43).</summary>
+        public static void PlayWithoutPiano()
+        {
+            if (_instance == null) return;
+            _instance._flow.ChooseNoPiano();
+            _instance._transport.SetNoPiano(_instance._flow.NoPiano);
+            Debug.Log($"[Piano] no piano chosen in setup{(_instance._flow.NoPiano ? ": no-piano mode" : ", but one is plugged in")}");
+        }
         private PianoPopup _shown = PianoPopup.None;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Add() => new GameObject(nameof(PianoConnectionPanel)).AddComponent<PianoConnectionPanel>();
+        private static void Add()
+        {
+            Showing = false;
+            _instance = new GameObject(nameof(PianoConnectionPanel)).AddComponent<PianoConnectionPanel>();
+        }
 
         private void Start()
         {
@@ -53,19 +69,13 @@ namespace PianoGlass.UI
 
         private void Build(GlassBuilder g)
         {
-            _canvas = g.Canvas(transform, "PianoPopupCanvas", Size);
+            _canvas = g.Panel(transform, "PianoPopupCanvas", new Vector2(PianoPopupView.W, PianoPopupView.MinH));
+            // A far pinch presses its button, as on every other panel (round 18).
+            GrabbablePanel.Add(_canvas.gameObject, null, _calibration);
             _canvas.GetComponent<Canvas>().sortingOrder = 40; // over the other glass
-            float left = -Size.x * 0.5f + 22f, width = Size.x - 44f;
-            _title = g.Text(_canvas, "Title", 24f, g.Primary, TextAlignmentOptions.TopLeft,
-                            new Vector2(left, Size.y * 0.5f - 18f), width, true);
-            _detail = g.Text(_canvas, "Detail", 16f, g.Secondary, TextAlignmentOptions.TopLeft,
-                             new Vector2(left, Size.y * 0.5f - 58f), width);
-            _detail.textWrappingMode = TextWrappingModes.Normal;
-            _detail.overflowMode = TextOverflowModes.Overflow;
-            ((RectTransform)_detail.transform).sizeDelta = new Vector2(width, 60f);
-            GlassButton button = g.Pill(_canvas, "Button", new Vector2(0f, -Size.y * 0.5f + 50f),
-                                        new Vector2(width, 60f), "", OnPressed, out _buttonLabel, 19f);
-            button.AlwaysShown = true;
+            _view = new PianoPopupView(g, _canvas);
+            _view.Pressed += OnPressed;
+            _view.Button.AlwaysShown = true;
         }
 
         private void Update()
@@ -82,19 +92,20 @@ namespace PianoGlass.UI
             if (_flow.Popup != before) Debug.Log($"[Piano] popup {before} -> {_flow.Popup}");
 
             _transport.SetNoPiano(_flow.NoPiano);
-            SongTransport.PlayBlocked = _flow.Popup != PianoPopup.None;
+            SongTransport.PlayBlocked = _flow.Popup != PianoPopup.None || FirstRunSetup.Showing;
 
             bool keysReady = _calibration.IsPlacementValid && !_calibration.NeedsPlayer && !LaunchResync.WaitingForRecenter;
-            PianoPopup show = _flow.Popup == PianoPopup.Connect && !keysReady ? PianoPopup.None : _flow.Popup;
+            // The Connect popup also waits for the first-time setup, which
+            // asks the same thing; after it, it is the safety net.
+            PianoPopup show = _flow.Popup == PianoPopup.Connect && (!keysReady || FirstRunSetup.Active) ? PianoPopup.None : _flow.Popup;
             if (show == _shown) return;
 
-            if (show != PianoPopup.None && _shown == PianoPopup.None) PlaceInFront();
+            if (show != PianoPopup.None && _shown == PianoPopup.None) PanelSpots.Centre(_canvas, _calibration);
             _shown = show;
+            Showing = show != PianoPopup.None;
             _canvas.gameObject.SetActive(show != PianoPopup.None);
             if (show == PianoPopup.None) return;
-            _title.text = _flow.Title;
-            _detail.text = _flow.Detail;
-            _buttonLabel.text = _flow.ButtonLabel;
+            _view.Show(_flow.Title, _flow.Detail, _flow.ButtonLabel, show == PianoPopup.Reconnected);
         }
 
         private void OnPressed()
@@ -108,18 +119,5 @@ namespace PianoGlass.UI
             if (action == PianoFlowAction.ResumeSong) _transport.ResumeAfterPopup();
         }
 
-        /// <summary>Once, when it comes up: in front, a little below the eyes, upright.</summary>
-        private void PlaceInFront()
-        {
-            Camera head = Camera.main;
-            if (head == null) return;
-            Vector3 forward = head.transform.forward;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 1e-4f) forward = Vector3.forward;
-            forward.Normalize();
-            Vector3 pos = head.transform.position + forward * Distance + Vector3.down * Drop;
-            // A canvas is read from behind its +Z: +Z points away from the player.
-            _canvas.SetPositionAndRotation(pos, Quaternion.LookRotation(forward, Vector3.up));
-        }
     }
 }
