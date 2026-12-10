@@ -404,6 +404,25 @@ namespace PianoGlass.Piano
         /// anchor-local geometry -- vertical capped, anything over
         /// AnchoredKeyboard.MovedMetres refused with nothing written.
         /// </summary>
+        /// <summary>
+        /// Measure only, for the study's check (#47): how far this touch is
+        /// from Middle C's front edge in keyboard millimetres (x right, y up,
+        /// z toward the player), with the same calibration bias taken off as
+        /// a Middle C fix takes off. Moves nothing and saves nothing. Null
+        /// while the keys have no anchor.
+        /// </summary>
+        public Vector3? MeasureMiddleCMm(Vector3 tipWorld)
+        {
+            PianoKeyLayout layout = BuildLayout();
+            if (layout == null) return null;
+            Vector3 expected = layout.FrontEdgeCenter(AnchoredKeyboard.MiddleC);
+            Vector3 biasMm = TouchBiasMm();
+            Vector3 seen = tipWorld + AnchoredKeyboard.NudgeToWorld(biasMm, layout.Right, layout.Up, layout.Forward);
+            Vector3 mm = AnchoredKeyboard.NudgeToKeyboardMm(seen - expected, layout.Right, layout.Up, layout.Forward);
+            Log($"Middle C check (measure only): {Mm(mm)}, total {mm.magnitude:0.0} mm");
+            return mm;
+        }
+
         public Task OnMiddleCTouchedAsync(Vector3 tipWorld)
         {
             if (Flow.State != FlowState.Correcting || Anchor == null)

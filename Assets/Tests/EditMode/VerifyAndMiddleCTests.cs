@@ -185,6 +185,21 @@ namespace PianoGlass.Tests.EditMode
         // ------------------------------------------------------------------
 
         [Test]
+        public void TheStudyCheckMeasuresMiddleCAndMovesNothing()
+        {
+            Vector3 error = new Vector3(-0.006f, 0f, -0.004f);
+            AnchoredCalibrationSession s = CalibratedWithError(error);
+            Vector3 before = s.BuildLayout().FrontEdgeCenter(60);
+
+            Vector3? mm = s.MeasureMiddleCMm(RealMiddleC());
+
+            Assert.IsTrue(mm.HasValue);
+            Near(new Vector3(6f, 0f, -4f), mm.Value, 0.01f, "the same numbers a Middle C fix sees");
+            Near(before, s.BuildLayout().FrontEdgeCenter(60), 1e-6f, "the keys did not move");
+            Assert.AreEqual("none", OnDisk().ActiveProfile.lastCorrection, "nothing saved as a fix");
+        }
+
+        [Test]
         public void MiddleCFixRecoversTheOffsetAndPersistsIt()
         {
             // The touches landed 6 mm left, 4 mm toward the player of the real keys.

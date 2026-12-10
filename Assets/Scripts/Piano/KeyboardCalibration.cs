@@ -88,6 +88,10 @@ namespace PianoGlass.Piano
         /// <summary>Fires whenever a new layout becomes available, including on load.</summary>
         public event Action<PianoKeyLayout> Calibrated;
 
+        /// <summary>A touch while the keys are placed: the point, and whether
+        /// a finger made it. The study's Middle C check listens (#47).</summary>
+        public event Action<Vector3, bool> PlacedTouch;
+
         /// <summary>Fires when IsPlacementValid changes. Not folded into
         /// Calibrated(null): CanvasCalibrationFollower would throw on a null
         /// layout, and PianoKeyHighlighter would destroy all 88 keys.</summary>
@@ -286,6 +290,7 @@ namespace PianoGlass.Piano
                     break;
 
                 case Stage.Calibrated:
+                    PlacedTouch?.Invoke(point, byHand);
                     _owner?.OnTriggerWhilePlaced(point);
                     break;
 
