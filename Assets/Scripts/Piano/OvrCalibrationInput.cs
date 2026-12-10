@@ -1,4 +1,5 @@
 using UnityEngine;
+using PianoGlass.Study;
 
 namespace PianoGlass.Piano
 {
@@ -69,6 +70,17 @@ namespace PianoGlass.Piano
             if (_calibration == null) return;
             // Hands tracked: a pinch reads as the trigger, and is not a capture.
             if (ControllerInput.Ignored) return;
+
+            // A study session (#47): the keys stay as they are. Only the right
+            // trigger works, for the Middle C check, which measures and moves
+            // nothing (StudySession). Stop the study to calibrate again.
+            if (StudyMode.Active)
+            {
+                if (!PianoGlass.UI.OvrUiPointer.OwnsTrigger && _calibration.IsCalibrated && !_calibration.NeedsPlayer &&
+                    OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.RTouch))
+                    _calibration.CapturePoint();
+                return;
+            }
 
             if (_tip != null && OVRInput.GetDown(OVRInput.Button.Start, OVRInput.Controller.LTouch))
             {

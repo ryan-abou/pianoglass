@@ -36,6 +36,13 @@ namespace PianoGlass.Transport
         private void Update()
         {
             if (PianoGlass.Piano.ControllerInput.Ignored) return; // a pinch is not a button press
+            // A study session (#47): the left controller is the study's, and
+            // A goes through the same locks as the song panel's Play.
+            if (PianoGlass.Study.StudyMode.Active)
+            {
+                if (OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.RTouch)) _transport.TogglePlayPause();
+                return;
+            }
             if (OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.RTouch))
                 _transport.TogglePlayPause();
 

@@ -97,7 +97,8 @@ namespace PianoGlass.DevTools
             if (_statusPanel != null && _statusPanel.activeSelf != status) _statusPanel.SetActive(status);
             FollowRecenter();
             RestoreAtLaunch();
-            if (!DevOverlays.ModifierHeld)
+            // A study session (#47): left grip + X and Y are the study's.
+            if (!DevOverlays.ModifierHeld || PianoGlass.Study.StudyMode.Active)
             {
                 // Let go before the hold was up: forget the press.
                 _gripSince = -1f;

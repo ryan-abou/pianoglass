@@ -1,4 +1,5 @@
 using UnityEngine;
+using PianoGlass.Study;
 
 namespace PianoGlass.Piano
 {
@@ -56,6 +57,10 @@ namespace PianoGlass.Piano
             if (ControllerInput.Ignored) return; // a pinch is not a button press
 
             // Left grip + X is the development checklist's toggle.
+            // A study session (#47): the display mode is set, and the left
+            // controller is the study's.
+            if (StudyMode.Active) return;
+
             if (OVRInput.GetDown(OVRInput.Button.One, OVRInput.Controller.LTouch) &&
                 !PianoGlass.DevTools.DevOverlays.ModifierHeld)
             {
@@ -63,7 +68,8 @@ namespace PianoGlass.Piano
                 Log("mode cycled");
             }
 
-            if (OVRInput.GetDown(OVRInput.Button.PrimaryThumbstick, OVRInput.Controller.LTouch))
+            // Left grip + stick click opens the study panel (StudyControls).
+            if (OVRInput.GetDown(OVRInput.Button.PrimaryThumbstick, OVRInput.Controller.LTouch) && !StudyControls.LeftGripDown)
                 TogglePassthrough();
         }
 
