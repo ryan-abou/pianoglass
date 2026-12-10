@@ -91,6 +91,8 @@ namespace PianoGlass.UI
             _g.Hairline(root, new Vector2(0f, y + 14f), new Vector2(Inner, 0.8f), GlassBuilder.ListDivider);
             _block1 = _g.Label(root, "", 14.5f, _g.Primary, new Vector2(Left + 4f, y - 4f), GlassAnchor.Left, Inner - 8f);
             _block2 = _g.Label(root, "", 14.5f, _g.Primary, new Vector2(Left + 4f, y - 30f), GlassAnchor.Left, Inner - 8f);
+            _g.Label(root, "Starting closes this panel: the left grip buttons run the session.\nLeft grip + stick click opens it again.",
+                     12.5f, _g.Secondary, new Vector2(0f, y - 76f), GlassAnchor.Centre, Inner, 44f);
 
             _g.Button(root, new Vector2(Left + 50f, RowY), new Vector2(100f, 40f), "Close", () => ClosePressed?.Invoke(), out _,
                       fontSize: 15f).name = "Close";
