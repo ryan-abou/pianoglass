@@ -104,12 +104,18 @@ Assets/
   Scripts/Transport/
     SongTransport.cs                  play/pause/restart, tempo, toggles + transport state (Meta-free)
     OvrSongTransport.cs               transport's OVRInput code
+  Scripts/Study/                      the usability study's session mode (#47, docs/study.md)
+    Core/StudyPlan.cs + StudyPassage.cs  order table, fixed rules, bars 1-8 cut (own asmdef, tested)
+    Core/StudySequencer.cs            pure step order: check, baseline, practice, finals, per block
+    Core/StudyCsv.cs + StudyMode.cs   CSV rows; the static flags every locked button and feedback reads
+    StudySession.cs                   Unity shell: loads passages, starts runs, tags attempts, writes CSVs
+    StudyControls.cs + StudyCsvWriter.cs  left grip combos with buzzes; files/study/*.csv
   Tests/EditMode/                     270 tests (layout, calibration, clock, slabs, scoring, latency filter, beat grid), run headlessly
 ```
 
 OVRInput now lives in three places, split the same way as calibration:
 `OvrCalibrationInput.cs`, `OvrSongTransport.cs` and `OvrKeyOverlayInput.cs`
-are the only files that touch it, and each is a thin adapter over a
+(and `StudyControls.cs` for the study's grip combos) are the only files that touch it, and each is a thin adapter over a
 Meta-free component (`KeyboardCalibration`, `SongTransport`,
 `PianoKeyHighlighter`) that does the actual work and is what compiles and
 runs in the editor.

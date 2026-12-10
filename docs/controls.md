@@ -41,9 +41,26 @@ them. Tempo, metronome, wait mode and memory fade are song panel buttons only.
 | Switch to the other hand and restart | right controller ray + right trigger on the results card's "Switch to left hand" | `ResultsCard` → `CurrentSong` | Offered after a perfect run at full speed. Not offered after All notes |
 | Play in time after wait mode | right controller ray + right trigger on the results card's "Play in time" | `ResultsCard` → `SongTransport.PlayInTime` | Offered after a good wait mode run: wait mode off, and the song from the top |
 | Display mode (cycle) | left X | `OvrKeyOverlayInput` | FullOverlay / Translucent / ActiveKeysOnly / EdgeMarkers, saved. Not while the left grip is held (that X is the checklist's) |
-| Passthrough on/off | left stick click | `OvrKeyOverlayInput` | A/B test tool |
+| Passthrough on/off | left stick click | `OvrKeyOverlayInput` | A/B test tool. Not while the left grip is held (that is the study panel) |
 
-Development builds only (compiled out of release; `DevOverlayController`, 2026-11-14).
+During a study session (#47) the left controller is the study's: X, Y, the
+left trigger, the left stick and its click, and the menu button do nothing,
+and so do B, the right grip, the right stick and its click. The right
+trigger only measures Middle C in the check. A still plays and pauses, under
+the same locks as the song panel. `docs/study.md` has the whole session.
+
+Study mode, every build (release too). The left grip has to be held with the
+button for half a second; one buzz means done, two mean not now:
+
+| Control | Controller | Notes |
+|---|---|---|
+| Study panel open / closed | hold left grip + left stick click | Before a session: code, hands, Start session. During one: where it is, Next, Redo, both hands, Stop (twice) |
+| Next study step | hold left grip + left X | Refused until a test run has finished, and in practice until the 10 minutes are up |
+| Redo this step | hold left grip + left Y | The check's 3 touches, or the baseline or a final run again |
+| End practice early | hold left grip + left X for 3 s | Only in practice. For a dry run or a stop |
+| Middle C check touch | right controller tip on Middle C's front edge, right trigger | Only in the check. Measures, moves nothing, buzzes the right controller |
+
+Development builds only (compiled out of release; `DevOverlayController`, 2026-11-14). Off during a study session.
 The left grip is used by nothing else, and has to be held 0.3 s before X or Y count (a press made sooner is remembered),
 so it does not happen by accident with the controllers set down on the piano:
 
