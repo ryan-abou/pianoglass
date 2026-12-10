@@ -47,6 +47,17 @@ namespace PianoGlass.Tests.EditMode
             }
         }
 
+        private static int NotesInBars(SongData song, NoteHand hand, int firstBar, int lastBar)
+        {
+            int count = 0;
+            foreach (SongNote n in Hand(song, hand))
+            {
+                int bar = song.BarOf(n.StartTime);
+                if (bar >= firstBar && bar <= lastBar) count++;
+            }
+            return count;
+        }
+
         private static int RightHandNotesInBars(SongData song, int firstBar, int lastBar)
         {
             int count = 0;
@@ -187,6 +198,25 @@ namespace PianoGlass.Tests.EditMode
         {
             Assert.AreEqual(30, RightHandNotesInBars(Load("OdeToJoy.mid").Song, 1, 8), "Ode to Joy, bars 1-8");
             Assert.AreEqual(33, RightHandNotesInBars(Load("MinuetInG.mid").Song, 1, 8), "Minuet, bars 1-8");
+            // Both hands aren't matched (counted 2026-12-01): results are
+            // reported as percentages and ms for that reason.
+            Assert.AreEqual(10, NotesInBars(Load("OdeToJoy.mid").Song, NoteHand.Left, 1, 8), "Ode to Joy left hand, bars 1-8");
+            Assert.AreEqual(17, NotesInBars(Load("MinuetInG.mid").Song, NoteHand.Left, 1, 8), "Minuet left hand, bars 1-8");
+        }
+
+        [TestCase("OdeToJoy.mid", 30, 10)]
+        [TestCase("MinuetInG.mid", 33, 17)]
+        public void TheStudyPassageIsBarsOneToEightOnly(string file, int right, int left)
+        {
+            SongData song = Load(file).Song;
+            SongData passage = PianoGlass.Study.StudyPassage.Trim(song, 8);
+            Assert.AreEqual(right, Hand(passage, NoteHand.Right).Count, "right hand");
+            Assert.AreEqual(left, Hand(passage, NoteHand.Left).Count, "left hand");
+            Assert.AreEqual(8, passage.BarCount, "a run ends in bar 8");
+            Assert.LessOrEqual(passage.Duration, song.BarStartTime(9) + Eps, "nothing sounds past bar 9's line");
+            StringAssert.EndsWith("(bars 1-8)", passage.Title);
+            Assert.AreEqual(song.Bpm, passage.Bpm, "same tempo map");
+            Assert.AreEqual(song.Hands, passage.Hands);
         }
 
         [TestCase("TwinkleTwinkle.mid")]

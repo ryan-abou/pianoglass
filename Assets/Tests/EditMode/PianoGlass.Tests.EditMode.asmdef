@@ -6,6 +6,7 @@
         "PianoGlass.Song",
         "PianoGlass.Scoring",
         "PianoGlass.UI.Core",
+        "PianoGlass.Study",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

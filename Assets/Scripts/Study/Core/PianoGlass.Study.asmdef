@@ -1,0 +1,17 @@
+{
+    "name": "PianoGlass.Study",
+    "rootNamespace": "",
+    "references": [
+        "PianoGlass.Song",
+        "PianoGlass.Scoring"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
