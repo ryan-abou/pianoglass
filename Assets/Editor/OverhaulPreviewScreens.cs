@@ -78,6 +78,10 @@ namespace PianoGlass.EditorTools
             ("10c-popup-reconnected-app", new Vector3(0f, 0f, -0.95f), k => AppPopup(k, PianoPopup.Reconnected)),
             ("12-resume-countdown-app", new Vector3(0f, 0f, -0.55f), k => AppCountdown(k, 2, 0, 0)),
             ("12b-resume-countdown-dots-app", new Vector3(0f, 0f, -0.55f), k => AppCountdown(k, 0, 5, 2)),
+            ("16-study-setup-app", new Vector3(0f, 0f, -0.95f), k => AppStudy(k, 0)),
+            ("16b-study-baseline-app", new Vector3(0f, 0f, -0.95f), k => AppStudy(k, 1)),
+            ("16c-study-practice-app", new Vector3(0f, 0f, -0.95f), k => AppStudy(k, 2)),
+            ("16d-study-strip-banner-app", new Vector3(0f, 0f, -0.55f), k => AppStrip(k, 4)),
         };
 
         [MenuItem("PianoGlass/Preview/Overhaul Screens")]
@@ -153,8 +157,9 @@ namespace PianoGlass.EditorTools
             var view = new StatusStripView(k.Builder, canvas);
             var play = new StripPlay { Accuracy = 94, Combo = 23, Score = 12480, Rating = "perfect", Note = "C4", Pressed = true, ErrorMs = 8 };
             bool all = state == 1;
-            var cells = state == 3 ? null : StatusStripText.Cells(play, true, true, all, all);
+            var cells = state >= 3 ? null : StatusStripText.Cells(play, true, true, all, all);
             string message = state == 2 ? StatusStripText.Wrong("D4", "D#4", 9, false)
+                           : state == 4 ? "<b>Run done</b>"
                            : state == 3 ? "<b>Right controller: touch the middle of A0's front edge (lowest key) with the tip, pull the trigger. No controller? Press and hold it</b>"
                            : null;
             view.Show(cells, message);
@@ -168,6 +173,28 @@ namespace PianoGlass.EditorTools
             view.SetRoom(GlassTokens.Room == RoomLight.Dim);
             view.SetConnected(false);
             view.Show(page);
+        }
+
+        /// <summary>The app's real study panel (StudyView, #47): 0 before a
+        /// session, 1 a baseline run, 2 practice with the time running.</summary>
+        private static void AppStudy(Kit k, int state)
+        {
+            RectTransform canvas = k.Canvas(new Vector3(0f, 0.02f, 0f), new Vector2(StudyView.W, StudyView.H));
+            var view = new StudyView(k.Builder, canvas);
+            if (state == 0)
+            {
+                view.ShowSetup("P3", false, "Display-Only, Ode to Joy", "Full Feedback, Minuet in G");
+                return;
+            }
+            view.ShowRunning(new StudyRunningState
+            {
+                Title = "P3  ·  Block 1 of 2",
+                Where = state == 1 ? "Display-Only  ·  Ode to Joy  ·  right hand" : "Full Feedback  ·  Minuet in G  ·  both hands",
+                Step = state == 1 ? "Baseline  ·  try 2" : "Practice 7:42 left  ·  4 runs",
+                Data = "Data: files/study/P3-*.csv",
+                CanSwitchHands = state == 1,
+                StopArmed = false,
+            });
         }
 
         /// <summary>The app's real piano popup (PianoPopupView), with the
