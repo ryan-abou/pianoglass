@@ -81,8 +81,10 @@ namespace PianoGlass.Tests.EditMode
         public void NewRecordIsCurrentSchemaWithDefaults()
         {
             var rec = new AttemptRecord();
-            Assert.AreEqual(4, rec.schema);
+            Assert.AreEqual(5, rec.schema);
             Assert.AreEqual(AttemptRecord.CurrentSchema, rec.schema);
+            Assert.AreEqual("", rec.participant, "not a study attempt");
+            Assert.IsFalse(rec.IsStudy);
             Assert.AreEqual("continuous", rec.mode);
             Assert.AreEqual(-1, rec.loopFromBar);
             Assert.AreEqual(-1, rec.loopToBar);
@@ -100,7 +102,7 @@ namespace PianoGlass.Tests.EditMode
             };
             AttemptRecord back = AttemptRecord.Parse(JsonUtility.ToJson(rec, true));
 
-            Assert.AreEqual(4, back.schema);
+            Assert.AreEqual(5, back.schema);
             Assert.AreEqual("wait", back.mode);
             Assert.AreEqual(3, back.loopFromBar);
             Assert.AreEqual(5, back.loopToBar);
@@ -109,10 +111,28 @@ namespace PianoGlass.Tests.EditMode
         }
 
         [Test]
+        public void StudyFieldsRoundTripAndOlderFilesHaveNone()
+        {
+            var rec = new AttemptRecord { song = "x", participant = "P3", block = 2, condition = "full", runType = "final", runNo = 2 };
+            AttemptRecord back = AttemptRecord.Parse(JsonUtility.ToJson(rec, true));
+            Assert.AreEqual("P3", back.participant);
+            Assert.AreEqual(2, back.block);
+            Assert.AreEqual("full", back.condition);
+            Assert.AreEqual("final", back.runType);
+            Assert.AreEqual(2, back.runNo);
+            Assert.IsTrue(back.IsStudy);
+
+            AttemptRecord old = AttemptRecord.Parse("{\"schema\":4,\"song\":\"x\"}");
+            Assert.AreEqual("", old.participant);
+            Assert.AreEqual(0, old.block);
+            Assert.IsFalse(old.IsStudy);
+        }
+
+        [Test]
         public void V2JsonNamesTheNewFields()
         {
             string json = JsonUtility.ToJson(new AttemptRecord());
-            StringAssert.Contains("\"schema\":4", json);
+            StringAssert.Contains("\"schema\":5", json);
             StringAssert.Contains("\"mode\":\"continuous\"", json);
             StringAssert.Contains("\"loopFromBar\":-1", json);
             StringAssert.Contains("\"loopToBar\":-1", json);

@@ -108,6 +108,10 @@ namespace PianoGlass.Scoring
     ///
     /// v4 (2026-11-05) adds correct: wait mode's hits, which have no timing to
     /// be rated PERFECT or GREAT (F22). Older files have none, and read as 0.
+    ///
+    /// v5 (2026-12-09) adds the usability study's fields (#47): participant,
+    /// block, condition, runType and runNo. Empty or 0 outside a study
+    /// session, and in older files.
     /// </summary>
     [Serializable]
     public sealed class AttemptRecord
@@ -115,7 +119,7 @@ namespace PianoGlass.Scoring
         public const string Completed = "completed";
         public const string Abandoned = "abandoned";
 
-        public const int CurrentSchema = 4;
+        public const int CurrentSchema = 5;
         public const string Continuous = "continuous";
         public const string Wait = "wait";
         public const string BothHands = "both";
@@ -146,6 +150,20 @@ namespace PianoGlass.Scoring
         public string hand = BothHands;
         /// <summary>Metronome (F27) clicking during the attempt.</summary>
         public bool metronome;
+
+        /// <summary>Study session (#47): the participant's code ("P3"), empty
+        /// outside a session. Never a name.</summary>
+        public string participant = "";
+        /// <summary>Study block, 1 or 2; 0 outside a session.</summary>
+        public int block;
+        /// <summary>"full" or "display"; empty outside a session.</summary>
+        public string condition = "";
+        /// <summary>"baseline", "placement", "practice", "final" or "other"; empty outside a session.</summary>
+        public string runType = "";
+        /// <summary>Which baseline, practice run or final this was, from 1.</summary>
+        public int runNo;
+
+        public bool IsStudy => !string.IsNullOrEmpty(participant);
 
         public int score;
         public double accuracy;
@@ -199,6 +217,9 @@ namespace PianoGlass.Scoring
 
             if (string.IsNullOrEmpty(rec.mode)) rec.mode = Continuous;
             if (string.IsNullOrEmpty(rec.hand)) rec.hand = BothHands;
+            if (rec.participant == null) rec.participant = "";
+            if (rec.condition == null) rec.condition = "";
+            if (rec.runType == null) rec.runType = "";
             if (rec.loopFromBar < 0 || rec.loopToBar < 0) rec.loopFromBar = rec.loopToBar = NoLoop;
             if (rec.notes == null) rec.notes = new List<JudgementResult>();
             if (rec.wrongNotes == null) rec.wrongNotes = new List<WrongNote>();
