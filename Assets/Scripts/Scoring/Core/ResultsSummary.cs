@@ -67,8 +67,10 @@ namespace PianoGlass.Scoring
         /// song, tempo or outcome; the comparable ones are picked here.
         /// <paramref name="current"/> itself may be among them.</param>
         /// <param name="hasNextSong">A song list exists to move on to.</param>
+        /// <param name="studyLocked">A study session (#47): no suggestion that
+        /// changes the tempo, the hand or the song (SuggestionPicker).</param>
         public static ResultsSummary From(AttemptRecord current, IEnumerable<AttemptRecord> previous = null,
-                                          bool hasNextSong = false)
+                                          bool hasNextSong = false, bool studyLocked = false)
         {
             if (current == null) throw new ArgumentNullException(nameof(current));
             var s = new ResultsSummary();
@@ -110,7 +112,7 @@ namespace PianoGlass.Scoring
             string other = AttemptHands.Other(current.hand);
             s.Suggestion = SuggestionPicker.Pick(current.accuracy, tempoPercent, current.hand, s.Groups,
                                                  other != null && AttemptHistory.HasPerfectRun(previous, current.song, other),
-                                                 hasNextSong, current.mode, s.Hands);
+                                                 hasNextSong, current.mode, s.Hands, studyLocked);
 
             s.Perfect = current.perfect;
             s.Great = current.great;

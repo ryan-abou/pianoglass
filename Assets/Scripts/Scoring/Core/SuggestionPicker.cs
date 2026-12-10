@@ -42,11 +42,14 @@ namespace PianoGlass.Scoring
         /// null. A clearly weaker hand comes first, before any bar: when one
         /// hand trips all through the song, playing it alone helps more than
         /// looping one bar with both (#6).</param>
+        /// <param name="studyLocked">A study session (#47): the tempo, the hand
+        /// and the song are set for the study, so nothing that changes them is
+        /// offered. Loops and playing in time still are.</param>
         public static Suggestion Pick(double accuracy, int tempoPercent, string hand,
                                       IReadOnlyList<BarGroup> groups, bool otherHandPerfect, bool hasNextSong,
-                                      string mode = null, HandResult[] hands = null)
+                                      string mode = null, HandResult[] hands = null, bool studyLocked = false)
         {
-            HandResult weakHand = HandSplit.Weaker(hands);
+            HandResult weakHand = studyLocked ? null : HandSplit.Weaker(hands);
             if (weakHand != null)
             {
                 int all = hands[0].Mistakes + hands[1].Mistakes;
@@ -102,7 +105,7 @@ namespace PianoGlass.Scoring
                 };
 
             // b. Ready to go faster.
-            if (accuracy >= FasterTempoFrom && tempoPercent < FullTempoPercent)
+            if (!studyLocked && accuracy >= FasterTempoFrom && tempoPercent < FullTempoPercent)
             {
                 int target = System.Math.Min(tempoPercent + TempoStepPercent, FullTempoPercent);
                 return new Suggestion
@@ -131,7 +134,7 @@ namespace PianoGlass.Scoring
                 };
 
             // d. Perfect at full speed, with another hand still to do.
-            string other = AttemptHands.Other(hand);
+            string other = studyLocked ? null : AttemptHands.Other(hand);
             if (other != null && !otherHandPerfect)
                 return new Suggestion
                 {
@@ -147,8 +150,8 @@ namespace PianoGlass.Scoring
             {
                 Rule = SuggestionRule.Mastered,
                 Message = "You've mastered this song ★",
-                Action = hasNextSong ? SuggestionAction.NextSong : SuggestionAction.None,
-                ButtonText = hasNextSong ? "Next song" : null,
+                Action = hasNextSong && !studyLocked ? SuggestionAction.NextSong : SuggestionAction.None,
+                ButtonText = hasNextSong && !studyLocked ? "Next song" : null,
             };
         }
     }
