@@ -19,6 +19,7 @@ Where things live:
   `docs/calibration-rounds.md`: anchored calibration, its rules and rounds.
 - `docs/history.md`: batch plans, how a batch runs, every round's results.
 - `docs/glossary.md`: plain meanings of technical words, with PianoGlass examples.
+- `docs/study.md`: the usability study's rules, how study mode runs a session, its data.
 - Board: https://github.com/users/ryan-abou/projects/2 (To do, top to bottom).
 
 ## Environment — pinned, do not upgrade mid-project
@@ -237,8 +238,8 @@ builds, the release log file and "set up again" banner (#38), the simpler status
 button glow (#42) and playing without a keyboard (#44). Midnight in Mondstadt is not in
 the repo or the APK (`.git/info/exclude`; SceneSetup packs only the 3 starter songs).
 
-The usability study has IRB approval (2026-12-01). Its rules are in Ryan's study plan
-and go into `docs/study.md` when study mode is built. The paperwork (consent, packet,
+The usability study has IRB approval (2026-12-01). Its rules, and how study mode runs a
+session, are in `docs/study.md`. The paperwork (consent, packet,
 surveys, script, log sheet, flyer) is in `..\Docs\Study Packet\`, outside the repo on
 purpose because the forms carry names and contact details. Study data uses participant
 codes (P1-P5) only.
@@ -261,6 +262,11 @@ Visual overhaul (branch `visual-overhaul`, rounds 18-20, `docs/history.md`): rou
 passed on the Quest 3 on 2026-12-07 (9:41 camera glass, Auto/Light/Dark menu glass, glass
 digits, ~71 fps). The room camera is now allowed in the study build. Merged into `main`
 on 2026-12-09 (PR #63), with the setup's Start button renamed "Move to calibration".
+
+Study mode (#47) was built on branch `study-mode` on 2026-12-09: left grip + stick click
+opens the study panel, left grip + X / Y run the steps, and CSVs go to `files/study/`.
+Waiting for Ryan's headset test; once he has no complaints, merge it, then the dry run
+as P9 and the freeze.
 
 After that, the board's To do column, top to bottom. When Ryan says
 "do Batch X", follow "How a batch runs" in `docs/history.md`. Ask Ryan before
