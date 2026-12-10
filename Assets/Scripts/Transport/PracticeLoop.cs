@@ -1,6 +1,7 @@
 using UnityEngine;
 using PianoGlass.Scoring;
 using PianoGlass.Song;
+using PianoGlass.Study;
 
 namespace PianoGlass.Transport
 {
@@ -158,7 +159,9 @@ namespace PianoGlass.Transport
             }
             float tempo = clock.TempoMultiplier;
             // Wait mode has no timing, so its accuracy says nothing about tempo.
-            bool wait = rec.mode == AttemptRecord.Wait;
+            // A study session (#47) keeps its tempo: no auto-tempo, the pass's
+            // result only, worded like wait mode's.
+            bool wait = rec.mode == AttemptRecord.Wait || StudyMode.SessionLocked;
             _passPlayed = true;
             _passKeysRight = rec.KeysRightPercent;
             string fadeWords = "";

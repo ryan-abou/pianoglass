@@ -175,6 +175,23 @@ namespace PianoGlass.Transport
             return true;
         }
 
+        /// <summary>
+        /// A study session's passage (#47): this row's song cut down to
+        /// <paramref name="passage"/> (StudyPassage), with this hand. Not
+        /// remembered as the player's last song, so the app opens on their
+        /// own song again after the study.
+        /// </summary>
+        public bool PickForStudy(SongRow row, SongData passage, PracticeHand hand)
+        {
+            if (row == null || !row.CanLoad || passage == null) return false;
+            Row = row;
+            Song = passage;
+            Hand = row.HandFor(hand);
+            Debug.Log($"[Songs] study passage: {Describe()}");
+            SongChanged?.Invoke();
+            return true;
+        }
+
         private string Describe()
         {
             SongLoadReport report = Row.Report;

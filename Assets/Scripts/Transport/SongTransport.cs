@@ -1,6 +1,7 @@
 using UnityEngine;
 using PianoGlass.Piano;
 using PianoGlass.Song;
+using PianoGlass.Study;
 
 namespace PianoGlass.Transport
 {
@@ -207,6 +208,58 @@ namespace PianoGlass.Transport
             return true;
         }
 
+        /// <summary>A study session (#47) has set this for now: the player's
+        /// button does nothing. The session itself uses StudyRun.</summary>
+        private static bool StudyRefuses(bool locked, string what)
+        {
+            if (!locked) return false;
+            Debug.Log($"[Transport] {what} ignored: set for the study");
+            return true;
+        }
+
+        /// <summary>A study run (#47): from the top, at this tempo, wait mode
+        /// on or off, no loop, no memory fade; playing, or stopped at the top
+        /// for the player to start (practice). Nothing is saved as the
+        /// player's own choice, and the player's locks don't apply: the
+        /// session is the one asking. False if the keys aren't placed or the
+        /// piano popup is up.</summary>
+        public bool StudyRun(int tempoPercent, bool waitMode, bool metronomeOn, bool play = true)
+        {
+            if (!CanAcceptInput || clock == null || (play && Blocked("study run"))) return false;
+            CancelCountdown("a study run");
+            clock.TempoMultiplier = _chosenTempo = TempoStep.Sanitize(tempoPercent / 100f);
+            WaitMode = waitMode;
+            clock.MemoryFadeOn = false;
+            if (metronome != null && metronome.IsOn != metronomeOn) metronome.Toggle();
+            clock.Restart();
+            if (play) clock.Play();
+            else clock.Pause();
+            _underWay = play;
+            Debug.Log($"[Transport] study run: {tempoPercent}%, wait mode {(waitMode ? "on" : "off")}, " +
+                      $"metronome {(metronomeOn ? "on" : "off")}");
+            return true;
+        }
+
+        /// <summary>A study session stopped the song where it is: stopped at the top.</summary>
+        public void StudyStop()
+        {
+            CancelCountdown("study");
+            if (clock == null) return;
+            clock.Pause();
+            clock.Restart();
+            _underWay = false;
+        }
+
+        /// <summary>After a study session: the player's own saved tempo,
+        /// wait mode and memory fade again.</summary>
+        public void RestorePlayerSettings()
+        {
+            WaitMode = PlayerPrefs.GetInt(WaitPrefsKey, 0) == 1;
+            if (clock == null) return;
+            clock.TempoMultiplier = _chosenTempo = TempoStep.Sanitize(PlayerPrefs.GetInt(TempoPrefsKey, 100) / 100f);
+            clock.MemoryFadeOn = PlayerPrefs.GetInt(MemoryFadePrefsKey, 0) == 1;
+        }
+
         /// <summary>False while the keyboard's placement isn't trustworthy --
         /// mid-calibration, or (later) while an anchor is unresolved. There's
         /// no visible highway to control then, and calibration owns the
@@ -215,7 +268,7 @@ namespace PianoGlass.Transport
 
         public void TogglePlayPause()
         {
-            if (!CanAcceptInput || clock == null) return;
+            if (!CanAcceptInput || clock == null || StudyRefuses(StudyMode.PlayerLocked, "play/pause")) return;
             // That A belongs to "looks right". Both checks, because which of
             // OvrCalibrationInput and OvrSongTransport updates first is not
             // fixed: before the confirm it is still awaited, after it the
@@ -260,7 +313,7 @@ namespace PianoGlass.Transport
         /// memory fade off: both go by what was played.</summary>
         public void SetNoPiano(bool on)
         {
-            if (NoPiano == on) return;
+            if (NoPiano == on || StudyRefuses(on && StudyMode.Active, "no-piano mode")) return;
             NoPiano = on;
             if (on && WaitMode)
             {
@@ -289,7 +342,7 @@ namespace PianoGlass.Transport
 
         public void RestartAndPlay()
         {
-            if (!CanAcceptInput || clock == null || Blocked("restart")) return;
+            if (!CanAcceptInput || clock == null || Blocked("restart") || StudyRefuses(StudyMode.PlayerLocked, "restart")) return;
             CancelCountdown("restarted");
             if (clock.Loop.HasValue) clock.TempoMultiplier = _chosenTempo;
             clock.Restart();
@@ -303,7 +356,7 @@ namespace PianoGlass.Transport
         /// refuse, because restarting ends that anyway.</summary>
         public void RestartAtTempo(int percent)
         {
-            if (!CanAcceptInput || clock == null) return;
+            if (!CanAcceptInput || clock == null || StudyRefuses(StudyMode.SessionLocked, "tempo")) return;
             float tempo = TempoStep.Sanitize(percent / 100f);
             clock.TempoMultiplier = _chosenTempo = tempo;
             PlayerPrefs.SetInt(TempoPrefsKey, TempoStep.ToPercent(tempo));
@@ -318,7 +371,7 @@ namespace PianoGlass.Transport
         /// would refuse, because restarting ends that anyway.</summary>
         public void PlayInTime()
         {
-            if (!CanAcceptInput || clock == null) return;
+            if (!CanAcceptInput || clock == null || StudyRefuses(StudyMode.ToolsLocked || StudyMode.PlayerLocked, "play in time")) return;
             if (WaitMode)
             {
                 WaitMode = false;
@@ -334,7 +387,8 @@ namespace PianoGlass.Transport
         /// the loop (SongClock.Restart).</summary>
         public bool StartLoop(int fromBar, int toBar)
         {
-            if (!CanAcceptInput || clock == null || Song == null || Blocked("loop")) return false;
+            if (!CanAcceptInput || clock == null || Song == null || Blocked("loop") ||
+                StudyRefuses(StudyMode.ToolsLocked || StudyMode.PlayerLocked, "loop")) return false;
             CancelCountdown("a loop started");
             clock.StartLoop(LoopRange.Between(Song, fromBar, toBar));
             clock.Play();
@@ -346,7 +400,7 @@ namespace PianoGlass.Transport
         /// playing; while paused part-way the song stays where it is.</summary>
         public void StepTempo(int direction)
         {
-            if (!CanAcceptInput || clock == null) return;
+            if (!CanAcceptInput || clock == null || StudyRefuses(StudyMode.SessionLocked, "tempo")) return;
             if (clock.IsPlaying)
             {
                 Debug.Log($"[Transport] tempo change ignored while playing ({TempoStep.Label(clock.TempoMultiplier)})");
@@ -372,7 +426,7 @@ namespace PianoGlass.Transport
         /// either has it or does not.</summary>
         public void ToggleMetronome()
         {
-            if (!CanAcceptInput || metronome == null) return;
+            if (!CanAcceptInput || metronome == null || StudyRefuses(StudyMode.MetronomeLocked, "metronome")) return;
             if (clock != null && clock.IsPlaying)
             {
                 Debug.Log("[Transport] metronome toggle ignored while playing");
@@ -385,7 +439,7 @@ namespace PianoGlass.Transport
         /// clock is doing never changes under the player's hands.</summary>
         public void ToggleWaitMode()
         {
-            if (!CanAcceptInput) return;
+            if (!CanAcceptInput || StudyRefuses(StudyMode.ToolsLocked, "wait mode")) return;
             if (NoPiano)
             {
                 Debug.Log("[Transport] wait mode needs a piano keyboard");
@@ -405,7 +459,7 @@ namespace PianoGlass.Transport
         /// <summary>Memory fade on/off, only while stopped or paused.</summary>
         public void ToggleMemoryFade()
         {
-            if (!CanAcceptInput || clock == null) return;
+            if (!CanAcceptInput || clock == null || StudyRefuses(StudyMode.SessionLocked, "memory fade")) return;
             if (NoPiano)
             {
                 Debug.Log("[Transport] memory fade needs a piano keyboard");
