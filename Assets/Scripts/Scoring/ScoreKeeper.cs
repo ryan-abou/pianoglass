@@ -108,6 +108,12 @@ namespace PianoGlass.Scoring
         private int _lastWraps, _lastRewinds;
         private string _startedUtc;
         private bool _metronomeUsed;
+
+        /// <summary>A study session (#47): asked once when an attempt begins,
+        /// it gives what to write into that attempt's file (participant,
+        /// block, which run). Null outside a session.</summary>
+        public static Func<Action<AttemptRecord>> StudyTagForNewAttempt;
+        private Action<AttemptRecord> _studyTag;
         private string _path;
 
         private void Awake()
@@ -333,6 +339,7 @@ namespace PianoGlass.Scoring
         /// confirmed; either way only notes still hittable from now count.</summary>
         private void Begin(double songTime, double tempo)
         {
+            _studyTag = StudyTagForNewAttempt?.Invoke();
             PianoKeyLayout layout = calibration != null ? calibration.Layout : null;
             double scoreFrom = songTime - NoteJudge.WindowSongSeconds(goodMs, tempo);
             double scoreUntil = double.PositiveInfinity;
@@ -406,6 +413,7 @@ namespace PianoGlass.Scoring
                                                      tempo, inputOffsetMs);
                 rec.displayLatencyMs = clock.DisplayLatencySeconds * 1000.0;
                 rec.metronome = _metronomeUsed;
+                _studyTag?.Invoke(rec);
                 if (clock.Loop is LoopRange loop)
                 {
                     rec.loopFromBar = loop.FromBar;
