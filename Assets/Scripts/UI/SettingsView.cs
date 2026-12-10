@@ -83,6 +83,7 @@ namespace PianoGlass.UI
 
         // Play
         private readonly GlassBuilder.Switch[] _stats = new GlassBuilder.Switch[4];
+        private readonly TextMeshProUGUI[] _statNames = new TextMeshProUGUI[4];
         private GlassBuilder.Segments _display;
         private GlassBuilder.Steps _volume;
         // Keys
@@ -266,7 +267,7 @@ namespace PianoGlass.UI
             {
                 var stat = (PlayStat)i;
                 float ry = y - RowH * (i + 0.5f);
-                _g.Label(root, PlayDisplay.Names[i], 15f, _g.Primary, new Vector2(Left + 14f, ry), GlassAnchor.Left, 200f);
+                _statNames[i] = _g.Label(root, PlayDisplay.Names[i], 15f, _g.Primary, new Vector2(Left + 14f, ry), GlassAnchor.Left, 200f);
                 // The switch is inset from the right as far as the text is from the left.
                 _stats[i] = _g.Toggle(root, new Vector2(Right - 14f - GlassLayout.SwitchW * 0.5f, ry), PlayDisplay.DefaultOn(stat),
                                       on => StatChanged?.Invoke(stat, on));
@@ -281,6 +282,36 @@ namespace PianoGlass.UI
             Label(root, ref y, "Metronome volume");
             _volume = _g.Slider(root, new Vector2(0f, y - 13f), Inner, 5, 3f, v => VolumeMoved?.Invoke(v),
                                 v => VolumeChosen?.Invoke(v));
+        }
+
+        /// <summary>
+        /// A study session (#47): the Keys tab, what shows while playing, and
+        /// how the keys light up can be set for the study. Each is greyed out
+        /// and can't be pressed; false gives it back.
+        /// </summary>
+        public void SetStudyLocks(bool keysTab, bool stats, bool display)
+        {
+            foreach (GlassBuilder.Segments bar in _tabBars.Values) Lock(bar.Buttons[(int)SettingsPage.Keys], keysTab);
+            for (int i = 0; i < _stats.Length; i++)
+            {
+                _stats[i].Button.Button.interactable = !stats;
+                Fade(_statNames[i], stats);
+            }
+            foreach (GlassButton b in _display.Buttons) Lock(b, display);
+        }
+
+        private static void Lock(GlassButton b, bool locked)
+        {
+            b.Button.interactable = !locked;
+            Fade(b.GetComponentInChildren<TMP_Text>(true), locked);
+        }
+
+        private static void Fade(TMP_Text label, bool locked)
+        {
+            if (label == null) return;
+            Color c = label.color;
+            c.a = locked ? GlassBuilder.LockedTextAlpha : 1f;
+            label.color = c;
         }
 
         public void FillPlay(bool[] stats, int display, float volume)

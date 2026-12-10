@@ -62,6 +62,8 @@ namespace PianoGlass.Study
         private PracticeHand _oldHand;
         private bool _oldMetronome;
         private Color[] _oldColours;
+        private string _oldPreset;
+        private GlassLook _oldLook;
         private readonly bool[] _oldStats = new bool[PlayDisplay.Names.Length];
 
         /// <summary>The last Middle C touch, keyboard mm, for the panel.</summary>
@@ -245,6 +247,8 @@ namespace PianoGlass.Study
             _oldRow = _current.Row;
             _oldHand = _current.Hand;
             _oldMetronome = _metronome != null && _metronome.IsOn;
+            _oldPreset = NoteColours.RememberedPreset;
+            _oldLook = GlassTokens.Look;
             NotePalette palette = NotePalette.Active;
             if (palette != null)
             {
@@ -266,7 +270,14 @@ namespace PianoGlass.Study
         private void Restore()
         {
             NotePalette palette = NotePalette.Active;
-            if (palette != null && _oldColours != null) NoteColours.Write(palette, _oldColours);
+            // Full Feedback has Settings: a participant may have changed the
+            // colours or the menu glass, and those save themselves.
+            if (palette != null && _oldColours != null)
+            {
+                NoteColours.Write(palette, _oldColours);
+                NoteColours.Remember(palette, _oldPreset);
+            }
+            if (GlassTokens.Look != _oldLook) GlassTokens.ChooseLook(_oldLook);
             for (int i = 0; i < _oldStats.Length; i++) PlayDisplay.Set((PlayStat)i, _oldStats[i]);
             _transport.RestorePlayerSettings();
             if (_metronome != null && _metronome.IsOn != _oldMetronome) _metronome.Toggle();

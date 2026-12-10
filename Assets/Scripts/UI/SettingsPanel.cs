@@ -84,12 +84,23 @@ namespace PianoGlass.UI
 
         private void OnDestroy() => SongPanel.SettingsPressed -= Open;
 
-        /// <summary>Not during a study session (#47): the keys, colours and
-        /// what shows while playing stay as Ryan set them.</summary>
+        /// <summary>In a study session (#47), only while the player is free
+        /// to practise, and with what the study sets greyed out (ApplyStudyLocks).</summary>
         public void Open()
         {
-            if (StudyMode.SessionLocked) return;
+            if (StudyMode.Active && StudyMode.PlayerLocked) return;
             SetOpen(true);
+        }
+
+        /// <summary>The Keys tab always in a session; what shows while
+        /// playing in Display-Only; how the keys light up always.</summary>
+        private int _studyLocks = -1;
+
+        private void ApplyStudyLocks()
+        {
+            if (_view == null) return;
+            _view.SetStudyLocks(StudyMode.SessionLocked, StudyMode.DisplayLocked, StudyMode.SessionLocked);
+            if (StudyMode.SessionLocked && _view.Page == SettingsPage.Keys) _view.Show(SettingsPage.Play);
         }
         public void Close() => SetOpen(false);
 
@@ -101,6 +112,7 @@ namespace PianoGlass.UI
             {
                 FillPlay();
                 _view.Show(SettingsPage.Play);
+                ApplyStudyLocks();
             }
             Debug.Log($"[Settings] {(open ? "open" : "closed")}");
         }
@@ -117,10 +129,10 @@ namespace PianoGlass.UI
             _view.PageShown += OnPage;
 
             // Play
-            _view.StatChanged += PlayDisplay.Set;
+            _view.StatChanged += (stat, on) => { if (!StudyMode.DisplayLocked) PlayDisplay.Set(stat, on); };
             _view.DisplayChosen += i =>
             {
-                if (_highlighter != null) _highlighter.SetDisplayMode((PianoKeyHighlighter.DisplayMode)i);
+                if (_highlighter != null && !StudyMode.SessionLocked) _highlighter.SetDisplayMode((PianoKeyHighlighter.DisplayMode)i);
             };
             _view.VolumeMoved += v => { if (_metronome != null) _metronome.SetVolumeLevel(v, false); };
             _view.VolumeChosen += v =>
@@ -269,6 +281,14 @@ namespace PianoGlass.UI
 
         private void LateUpdate()
         {
+            // A study session took the player's turn away (a test run is starting): close.
+            if (IsOpen && StudyMode.Active && StudyMode.PlayerLocked) Close();
+            int locks = (StudyMode.SessionLocked ? 1 : 0) | (StudyMode.DisplayLocked ? 2 : 0);
+            if (IsOpen && locks != _studyLocks)
+            {
+                _studyLocks = locks;
+                ApplyStudyLocks();
+            }
             bool show = IsOpen && _calibration.Layout != null && !LaunchResync.WaitingForRecenter;
             if (_canvas.gameObject.activeSelf != show) _canvas.gameObject.SetActive(show);
             if (!show) return;

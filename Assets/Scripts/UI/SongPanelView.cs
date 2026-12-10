@@ -18,7 +18,7 @@ namespace PianoGlass.UI
         public bool CanSlower, CanFaster;
         /// <summary>A study session (#47): Play and Restart are Ryan's for now.</summary>
         public bool StudyPlayLocked;
-        /// <summary>A study session: the song, tempo, fade and settings are set.</summary>
+        /// <summary>A study session: the song, tempo and fade are set.</summary>
         public bool StudySet;
         /// <summary>A study session: wait mode can't be switched now.</summary>
         public bool StudyWaitLocked;
@@ -126,7 +126,7 @@ namespace PianoGlass.UI
             _g.SetPill(_metro, !s.Locked && !s.StudyMetronomeLocked, s.Metronome);
             _g.SetPill(_wait, !s.Locked && !s.NoPiano && !s.StudyWaitLocked, s.Wait);
             _g.SetPill(_fade, !s.Locked && !s.NoPiano && !s.StudySet, s.Fade);
-            _g.SetPill(_settings, !s.Locked && !s.StudySet);
+            _g.SetPill(_settings, !s.Locked && !s.StudyPlayLocked);
         }
 
         /// <summary>The tempo's − and +: lit while they can be pressed.</summary>
