@@ -183,7 +183,7 @@ namespace PianoGlass.EditorTools
             var view = new StudyView(k.Builder, canvas);
             if (state == 0)
             {
-                view.ShowSetup("P3", false, "Display-Only, Ode to Joy", "Full Feedback, Minuet in G");
+                view.ShowSetup("P3", false, 0, "Full Feedback, Minuet in G", "Display-Only, Ode to Joy");
                 return;
             }
             view.ShowRunning(new StudyRunningState

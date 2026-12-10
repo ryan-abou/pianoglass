@@ -78,6 +78,9 @@ namespace PianoGlass.Study
         public int Code { get; private set; } = 1;
         /// <summary>Both hands chosen on the panel (right hand otherwise).</summary>
         public bool Both { get; private set; }
+        /// <summary>0 for block 1; 1 to start again at block 2 after a stop
+        /// part-way through it. Back to block 1 whenever the code changes.</summary>
+        public int StartBlock { get; private set; }
         public StudySequencer Sequencer => _seq;
         public bool Running => _seq != null && _seq.Started;
         public string DataFolder => StudyCsvWriter.StudyDirectory;
@@ -146,7 +149,9 @@ namespace PianoGlass.Study
             _controls.Update(running, longHold);
             if (!running) return;
 
-            Do(_seq.Tick(Now, _transport.SongUnderWay));
+            // The clock runs on past the last note, so a finished song is not a run under way.
+            bool runUnderWay = _transport.SongUnderWay && _transport.CurrentState != SongTransport.State.Finished;
+            Do(_seq.Tick(Now, runUnderWay));
             StudyMode.Set(_seq);
             WatchStep();
         }
@@ -157,6 +162,7 @@ namespace PianoGlass.Study
         {
             if (Running) return;
             Code = Mathf.Clamp(Code + by, StudyPlan.MinCode, StudyPlan.MaxCode);
+            StartBlock = 0;
             PlayerPrefs.SetInt(CodeKey, Code);
             PlayerPrefs.Save();
         }
@@ -167,6 +173,12 @@ namespace PianoGlass.Study
             Both = both;
             PlayerPrefs.SetInt(BothKey, both ? 1 : 0);
             PlayerPrefs.Save();
+        }
+
+        public void SetStartBlock(int block)
+        {
+            if (Running) return;
+            StartBlock = Mathf.Clamp(block, 0, StudyPlan.Blocks - 1);
         }
 
         // ---- Starting and stopping ----------------------------------------
@@ -195,8 +207,8 @@ namespace PianoGlass.Study
             ScoreKeeper.StudyTagForNewAttempt = TagNewAttempt;
             IReadOnlyList<StudyBlock> blocks = StudyPlan.BlocksFor(Code);
             Event("session start", $"{StudyPlan.HandsName(_seq.Hands)} hand(s); block 1 {blocks[0]}; block 2 {blocks[1]}; " +
-                                   $"app {Application.version}");
-            StudyCommand cmd = _seq.Start();
+                                   $"from block {StartBlock + 1}; app {Application.version}");
+            StudyCommand cmd = _seq.Start(StartBlock);
             StudyMode.Set(_seq);
             Do(cmd);
             _controls.Ok();
@@ -231,6 +243,8 @@ namespace PianoGlass.Study
             if (!Running) return;
             Event("session stop", _seq.Step == StudyStep.Done ? "finished" : $"stopped in {_seq.StepText(Now)}");
             Debug.Log($"[Study] {_seq.CodeText} stopped at {_seq.Status(Now)}");
+            // Stopped in block 2: starting again goes straight back to it.
+            StartBlock = _seq.Step == StudyStep.Done ? 0 : _seq.Block;
             Application.logMessageReceived -= OnLog;
             ScoreKeeper.StudyTagForNewAttempt = null;
             _seq = null;

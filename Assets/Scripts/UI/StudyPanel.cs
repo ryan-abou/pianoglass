@@ -60,6 +60,7 @@ namespace PianoGlass.UI
             _view = new StudyView(g, _canvas);
             _view.CodeStepped += by => { _session.StepCode(by); Redraw(); };
             _view.HandsChosen += both => { _session.SetBoth(both); Redraw(); };
+            _view.StartBlockChosen += block => { _session.SetStartBlock(block); Redraw(); };
             _view.StartPressed += () =>
             {
                 if (_session.Begin()) SetOpen(false);
@@ -96,7 +97,7 @@ namespace PianoGlass.UI
             string key = Fill(out bool setup, out StudyRunningState running, out string[] order);
             if (key == _shown) return;
             _shown = key;
-            if (setup) _view.ShowSetup(StudyPlan.Code(_session.Code), _session.Both, order[0], order[1]);
+            if (setup) _view.ShowSetup(StudyPlan.Code(_session.Code), _session.Both, _session.StartBlock, order[0], order[1]);
             else _view.ShowRunning(running);
         }
 
@@ -111,7 +112,7 @@ namespace PianoGlass.UI
                 IReadOnlyList<StudyBlock> blocks = StudyPlan.BlocksFor(_session.Code);
                 order = new[] { blocks[0].ToString(), blocks[1].ToString() };
                 if (_session.StartProblem != null) order[1] += $"\n<color=#FF8A80>{_session.StartProblem}</color>";
-                return $"setup|{_session.Code}|{_session.Both}|{order[1]}";
+                return $"setup|{_session.Code}|{_session.Both}|{_session.StartBlock}|{order[1]}";
             }
 
             StudySequencer q = _session.Sequencer;

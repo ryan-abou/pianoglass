@@ -108,11 +108,13 @@ namespace PianoGlass.Study
 
         // ---- Ryan's presses -------------------------------------------------
 
-        /// <summary>The session begins with block 1's Middle C check.</summary>
-        public StudyCommand Start()
+        /// <summary>The session begins with a block's Middle C check: block 1,
+        /// or block 2 (<paramref name="firstBlock"/> = 1) when a session was
+        /// stopped part-way through block 2 and started again.</summary>
+        public StudyCommand Start(int firstBlock = 0)
         {
-            if (Started) return StudyCommand.Refused;
-            Block = 0;
+            if (Started || firstBlock < 0 || firstBlock >= StudyPlan.Blocks) return StudyCommand.Refused;
+            Block = firstBlock;
             EnterCheck();
             return StudyCommand.PrepareBlock;
         }

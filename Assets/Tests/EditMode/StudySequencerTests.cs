@@ -35,6 +35,18 @@ namespace PianoGlass.Tests.EditMode
         }
 
         [Test]
+        public void AStoppedSessionCanStartAgainAtBlockTwo()
+        {
+            var s = new StudySequencer(3, PracticeHand.Right);
+            Assert.AreEqual(StudyCommand.PrepareBlock, s.Start(firstBlock: 1));
+            Assert.AreEqual(1, s.Block);
+            Assert.AreEqual(StudyStep.Check, s.Step);
+            Assert.AreEqual(StudyPlan.BlocksFor(3)[1].Song, s.Current.Song, "block 2's song, not block 1's again");
+            Assert.IsFalse(s.CanSwitchHands, "the hands were settled in block 1");
+            Assert.AreEqual(StudyCommand.Refused, new StudySequencer(3, PracticeHand.Right).Start(2));
+        }
+
+        [Test]
         public void AWholeSessionIsTwoBlocksOfOneBaselinePracticeAndTwoFinals()
         {
             StudySequencer s = Started(2);

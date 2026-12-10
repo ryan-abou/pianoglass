@@ -34,18 +34,19 @@ namespace PianoGlass.UI
     /// </summary>
     public sealed class StudyView
     {
-        public const float W = 520f, H = 400f, Pad = 22f;
+        public const float W = 520f, H = 450f, Pad = 22f;
         private const float Top = H * 0.5f, Left = -W * 0.5f + Pad, Inner = W - Pad * 2f, Right = W * 0.5f - Pad;
         private static readonly float RowY = -Top + Pad + 20f;
 
         public event Action<int> CodeStepped;
         public event Action<bool> HandsChosen;
+        public event Action<int> StartBlockChosen;
         public event Action StartPressed, ClosePressed, NextPressed, RedoPressed, BothHandsPressed, StopPressed;
 
         private readonly GlassBuilder _g;
         private readonly GameObject _setup, _running;
         private TextMeshProUGUI _code, _block1, _block2;
-        private GlassBuilder.Segments _hands;
+        private GlassBuilder.Segments _hands, _startAt;
         private TextMeshProUGUI _title, _where, _step, _data, _stopLabel;
         private GlassButton _bothHands, _stop, _next, _redo;
 
@@ -87,11 +88,17 @@ namespace PianoGlass.UI
             _hands = _g.PillBar(root, new Vector2(Right - 130f, y), new Vector2(260f, 40f), new[] { "Right hand", "Both hands" }, 0,
                                 i => HandsChosen?.Invoke(i == 1), 14f);
 
+            y -= 56f;
+            _g.Label(root, "Start at", 16f, _g.Primary, new Vector2(Left + 4f, y), GlassAnchor.Left, 200f);
+            _startAt = _g.PillBar(root, new Vector2(Right - 130f, y), new Vector2(260f, 40f), new[] { "Block 1", "Block 2" }, 0,
+                                  i => StartBlockChosen?.Invoke(i), 14f);
+
             y -= 50f;
             _g.Hairline(root, new Vector2(0f, y + 14f), new Vector2(Inner, 0.8f), GlassBuilder.ListDivider);
             _block1 = _g.Label(root, "", 14.5f, _g.Primary, new Vector2(Left + 4f, y - 4f), GlassAnchor.Left, Inner - 8f);
             _block2 = _g.Label(root, "", 14.5f, _g.Primary, new Vector2(Left + 4f, y - 30f), GlassAnchor.Left, Inner - 8f);
-            _g.Label(root, "Starting closes this panel: the left grip buttons run the session.\nLeft grip + stick click opens it again.",
+            _g.Label(root, "Block 2 is only for starting again after a stop in block 2.\n" +
+                           "Starting closes this panel: left grip + stick click opens it again.",
                      12.5f, _g.Secondary, new Vector2(0f, y - 76f), GlassAnchor.Centre, Inner, 44f);
 
             _g.Button(root, new Vector2(Left + 50f, RowY), new Vector2(100f, 40f), "Close", () => ClosePressed?.Invoke(), out _,
@@ -100,12 +107,13 @@ namespace PianoGlass.UI
                       prominent: true, fontSize: 15f).name = "Start session";
         }
 
-        public void ShowSetup(string code, bool both, string block1, string block2)
+        public void ShowSetup(string code, bool both, int startBlock, string block1, string block2)
         {
             _setup.SetActive(true);
             _running.SetActive(false);
             _code.text = $"<b>{code}</b>";
             _hands.Set(both ? 1 : 0);
+            _startAt.Set(startBlock);
             _block1.text = $"<b>Block 1</b>   {block1}";
             _block2.text = $"<b>Block 2</b>   {block2}";
         }

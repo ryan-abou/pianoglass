@@ -54,6 +54,10 @@ press **Start session**. The panel closes so it never covers the notes.
 | Block done | "This part is done" | grip + X goes to block 2's check |
 | Done | "All done. Thank you!" | panel, End session |
 
+- Set the left controller down between presses: the headset tracks hands or
+  controllers, not both, and the participant needs hand tracking to press
+  the song panel in practice. Picking it up switches to controllers first,
+  so hold the combo until it buzzes (up to about 1.5 s).
 - Left grip + X (held ½ s): next step. One buzz = done, two = not now (a run
   hasn't finished, or practice still has time).
 - Left grip + Y (held ½ s): redo this step (the check's 3 touches, or a test
@@ -65,6 +69,8 @@ While a session runs, the left controller's own jobs (display mode, restart,
 recalibrate, nudge, passthrough, tip calibration) are off, and so are the
 development grip combos. To fix the keys, stop the session, calibrate, and
 start again with the same code: the CSV files are added to, never wiped.
+Stopped in block 2, the panel's "Start at" is already on Block 2, so block 1
+is not played again; the events file says where each start began.
 
 What the session sets, and puts back when it stops: the song, tempo 75%,
 wait mode, memory fade off, metronome off, note colours (the first preset for
