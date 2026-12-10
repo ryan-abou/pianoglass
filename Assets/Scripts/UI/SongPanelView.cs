@@ -16,6 +16,14 @@ namespace PianoGlass.UI
         /// <summary>Wait mode and fade go by what was played: off with no piano (#44).</summary>
         public bool NoPiano;
         public bool CanSlower, CanFaster;
+        /// <summary>A study session (#47): Play and Restart are Ryan's for now.</summary>
+        public bool StudyPlayLocked;
+        /// <summary>A study session: the song, tempo, fade and settings are set.</summary>
+        public bool StudySet;
+        /// <summary>A study session: wait mode can't be switched now.</summary>
+        public bool StudyWaitLocked;
+        /// <summary>A study session: the metronome can't be switched now.</summary>
+        public bool StudyMetronomeLocked;
     }
 
     /// <summary>
@@ -110,14 +118,15 @@ namespace PianoGlass.UI
             _playLabel.text = s.Running ? "<b>Pause</b>" : "<b>Play</b>";
 
             // The big button stays lit; the others are pill glass, lit when on.
-            _g.SetPill(_restart, true);
-            _g.SetPill(_songs, !s.Locked);
-            SetRound(_slower, !s.Locked && s.CanSlower);
-            SetRound(_faster, !s.Locked && s.CanFaster);
-            _g.SetPill(_metro, !s.Locked, s.Metronome);
-            _g.SetPill(_wait, !s.Locked && !s.NoPiano, s.Wait);
-            _g.SetPill(_fade, !s.Locked && !s.NoPiano, s.Fade);
-            _g.SetPill(_settings, !s.Locked);
+            _g.SetPill(_play, !s.StudyPlayLocked, true);
+            _g.SetPill(_restart, !s.StudyPlayLocked);
+            _g.SetPill(_songs, !s.Locked && !s.StudySet);
+            SetRound(_slower, !s.Locked && !s.StudySet && s.CanSlower);
+            SetRound(_faster, !s.Locked && !s.StudySet && s.CanFaster);
+            _g.SetPill(_metro, !s.Locked && !s.StudyMetronomeLocked, s.Metronome);
+            _g.SetPill(_wait, !s.Locked && !s.NoPiano && !s.StudyWaitLocked, s.Wait);
+            _g.SetPill(_fade, !s.Locked && !s.NoPiano && !s.StudySet, s.Fade);
+            _g.SetPill(_settings, !s.Locked && !s.StudySet);
         }
 
         /// <summary>The tempo's − and +: lit while they can be pressed.</summary>

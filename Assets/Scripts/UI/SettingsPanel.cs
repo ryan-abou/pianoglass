@@ -2,6 +2,7 @@ using UnityEngine;
 using PianoGlass.Piano;
 using PianoGlass.Song;
 using PianoGlass.Transport;
+using PianoGlass.Study;
 
 namespace PianoGlass.UI
 {
@@ -83,7 +84,13 @@ namespace PianoGlass.UI
 
         private void OnDestroy() => SongPanel.SettingsPressed -= Open;
 
-        public void Open() => SetOpen(true);
+        /// <summary>Not during a study session (#47): the keys, colours and
+        /// what shows while playing stay as Ryan set them.</summary>
+        public void Open()
+        {
+            if (StudyMode.SessionLocked) return;
+            SetOpen(true);
+        }
         public void Close() => SetOpen(false);
 
         private void SetOpen(bool open)

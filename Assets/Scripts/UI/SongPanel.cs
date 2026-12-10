@@ -3,6 +3,7 @@ using UnityEngine;
 using PianoGlass.Piano;
 using PianoGlass.Song;
 using PianoGlass.Transport;
+using PianoGlass.Study;
 
 namespace PianoGlass.UI
 {
@@ -189,7 +190,8 @@ namespace PianoGlass.UI
                 Status = SongPanelText.Status(
                     SongPanelText.State(counting, running, state == SongTransport.State.Finished),
                     PracticeLine(), bar, bars),
-                Tempo = $"Tempo <b>{tempo}%</b>",
+                Tempo = StudyMode.SessionLocked ? $"Tempo <b>{tempo}%</b>  ·  {StudyMode.LockedNote.ToLowerInvariant()}"
+                                                : $"Tempo <b>{tempo}%</b>",
                 Running = running || counting,
                 Locked = running,
                 Metronome = _metronome != null && _metronome.IsOn,
@@ -198,9 +200,14 @@ namespace PianoGlass.UI
                 NoPiano = SongTransport.NoPiano,
                 CanSlower = tempo > TempoStep.MinPercent,
                 CanFaster = tempo < TempoStep.MaxPercent,
+                StudyPlayLocked = StudyMode.Active && StudyMode.PlayerLocked,
+                StudySet = StudyMode.SessionLocked,
+                StudyWaitLocked = StudyMode.Active && (StudyMode.ToolsLocked || StudyMode.PlayerLocked),
+                StudyMetronomeLocked = StudyMode.MetronomeLocked,
             };
             string key = $"{view.Title}|{view.Status}|{view.Tempo}|{view.Running}|{view.Locked}|{view.Metronome}|" +
-                         $"{view.Wait}|{view.Fade}|{view.NoPiano}";
+                         $"{view.Wait}|{view.Fade}|{view.NoPiano}|{view.StudyPlayLocked}|{view.StudySet}|" +
+                         $"{view.StudyWaitLocked}|{view.StudyMetronomeLocked}";
             if (key == _shown) return;
             _shown = key;
             _view.Show(view);

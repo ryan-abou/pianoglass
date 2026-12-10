@@ -6,6 +6,7 @@ using PianoGlass.Piano;
 using PianoGlass.Scoring;
 using PianoGlass.Song;
 using PianoGlass.Transport;
+using PianoGlass.Study;
 
 namespace PianoGlass.UI
 {
@@ -79,6 +80,8 @@ namespace PianoGlass.UI
         /// because the song counts as playing.</summary>
         public void Open()
         {
+            // A study session (#47) loads its own song.
+            if (StudyMode.SessionLocked) return;
             _wantOpen = true;
             if (transport != null) transport.Pause();
         }
