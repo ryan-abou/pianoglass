@@ -5,6 +5,7 @@ using PianoGlass.Midi;
 using PianoGlass.Scoring;
 using PianoGlass.Song;
 using PianoGlass.Transport;
+using PianoGlass.Study;
 
 namespace PianoGlass.Piano
 {
@@ -288,7 +289,9 @@ namespace PianoGlass.Piano
                     // In a practice loop, only its own bars: the empty bar
                     // counting into it lit the bar before's notes (round 15).
                     if (loop.HasValue && !loop.Value.Holds(n.StartTime)) continue;
-                    if (MidiInput.Instance != null && MidiInput.Instance.IsHeld(n.Pitch)) continue;
+                    // A study's Display-Only and test runs (#47): a held key
+                    // stays lit, or it going dark would say it was right.
+                    if (!StudyMode.FeedbackOff && MidiInput.Instance != null && MidiInput.Instance.IsHeld(n.Pitch)) continue;
                     if (_wrongAt.ContainsKey(n.Pitch)) continue;
                     _playAlong[n.Pitch] = palette != null ? palette.SolidColor(current.Hand, n.Hand) : Color.white;
                 }
@@ -325,7 +328,7 @@ namespace PianoGlass.Piano
                 int note = kv.Key;
                 Renderer renderer = kv.Value;
                 if (renderer == null) continue;
-                if (MidiInput.Instance != null && MidiInput.Instance.IsHeld(note)) continue;
+                if (!StudyMode.FeedbackOff && MidiInput.Instance != null && MidiInput.Instance.IsHeld(note)) continue;
                 if (_wrongAt.ContainsKey(note)) continue; // UpdateWrongPulses owns it
 
                 // Memory fade: a lit key would give the note away, so the hint
@@ -435,7 +438,7 @@ namespace PianoGlass.Piano
         /// <summary>Pulse a key coral once. Public so wait mode can reuse it.</summary>
         public void PulseWrong(int note)
         {
-            if (!PlacementValid || !_renderers.ContainsKey(note)) return;
+            if (!PlacementValid || !_renderers.ContainsKey(note) || StudyMode.FeedbackOff) return;
             _wrongAt[note] = Time.realtimeSinceStartup;
             _wrongReleasedAt.Remove(note);
             // Coral now: ScoreKeeper runs after this component's Update, so
@@ -567,6 +570,8 @@ namespace PianoGlass.Piano
             // Without this, a note-on after Recalibrate() re-showed keys at
             // the old layout's coordinates.
             if (!PlacementValid) return;
+            // A study with feedback off (#47): a press changes nothing on the keys.
+            if (StudyMode.FeedbackOff) return;
 
             // A fresh press starts clean. If it is wrong too, ScoreKeeper says
             // so later this frame and the coral comes straight back.
@@ -606,7 +611,7 @@ namespace PianoGlass.Piano
 
         private void OnNoteOff(int note, double time)
         {
-            if (!_renderers.ContainsKey(note)) return;
+            if (!_renderers.ContainsKey(note) || StudyMode.FeedbackOff) return;
             // A wrong key fades out as coral from here (UpdateWrongPulses);
             // resting it now would blink it to idle/hidden for a frame.
             if (_wrongAt.ContainsKey(note))

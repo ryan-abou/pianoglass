@@ -5,6 +5,7 @@ using PianoGlass.Piano;
 using PianoGlass.Scoring;
 using PianoGlass.Song;
 using PianoGlass.Transport;
+using PianoGlass.Study;
 
 namespace PianoGlass.UI
 {
@@ -154,8 +155,11 @@ namespace PianoGlass.UI
             _lines.Clear();
             _cells.Clear();
             bool setup = AddSetup();
+            // A study session's step (#47), above everything but setting up.
+            if (!setup && !string.IsNullOrEmpty(StudyMode.Banner)) _lines.Add($"<b>{StudyMode.Banner}</b>");
             if (ShowKeys(setup)) AddKeys();
-            if (!setup) AddScore();
+            // Display-Only and the study's tests: no score, no wrong notes.
+            if (!setup && !StudyMode.FeedbackOff) AddScore();
             if (!setup) AddNoPiano();
         }
 

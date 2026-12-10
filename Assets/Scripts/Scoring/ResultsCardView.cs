@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using PianoGlass.UI;
+using PianoGlass.Study;
 
 namespace PianoGlass.Scoring
 {
@@ -173,9 +174,17 @@ namespace PianoGlass.Scoring
             for (int i = 0; i < 3; i++) _stats[i].text = $"<b>{stats[i].Value}</b>";
 
             // Mastered: moving on is the main thing to do.
-            bool mastered = s.Suggestion != null && s.Suggestion.Rule == SuggestionRule.Mastered;
+            // In a study session (#47) the song is set: Songs is greyed out, and Retry stays the main button.
+            bool songsLocked = StudyMode.SessionLocked;
+            bool mastered = s.Suggestion != null && s.Suggestion.Rule == SuggestionRule.Mastered && !songsLocked;
             SetMain(_retry, !mastered);
             SetMain(_songs, mastered);
+            if (songsLocked) _g.SetPill(_songs, false);
+            else
+            {
+                _songs.Button.interactable = true;
+                GlassBuilder.SetLabel(_songs, true, mastered);
+            }
 
             FillInfo(s);
         }

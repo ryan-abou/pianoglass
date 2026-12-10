@@ -5,6 +5,7 @@ using PianoGlass.Piano;
 using PianoGlass.Scoring;
 using PianoGlass.Song;
 using PianoGlass.Transport;
+using PianoGlass.Study;
 
 namespace PianoGlass.Highway
 {
@@ -257,6 +258,8 @@ namespace PianoGlass.Highway
         private void OnNoteJudged(JudgementResult r)
         {
             if (r.noteIndex < 0 || r.noteIndex >= _outcome.Length) return;
+            // A study with feedback off (#47): notes keep their own colour.
+            if (StudyMode.FeedbackOff) return;
             _outcome[r.noteIndex] = r.pressed ? NoteOutcome.Hit : NoteOutcome.Missed;
             _judgedAt[r.noteIndex] = Time.realtimeSinceStartup;
         }

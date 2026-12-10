@@ -6,6 +6,7 @@ using PianoGlass.Piano;
 using PianoGlass.Song;
 using PianoGlass.Transport;
 using PianoGlass.UI;
+using PianoGlass.Study;
 
 namespace PianoGlass.Scoring
 {
@@ -137,6 +138,17 @@ namespace PianoGlass.Scoring
             // A loop pass: the next one is already coming, and the card would
             // cover it. The status panel shows how it went.
             if (rec.IsLoop) return;
+            // A study's Display-Only and test runs (#47): no result, nothing to read into.
+            if (StudyMode.FeedbackOff) return;
+            if (rec.IsStudy)
+            {
+                // Only this person's practice in this block counts as earlier
+                // tries: never Ryan's own, another participant's, or a test.
+                var earlier = scoreKeeper.Archive.AllExcept(path).FindAll(r =>
+                    r.participant == rec.participant && r.block == rec.block && r.runType == rec.runType);
+                Show(ResultsSummary.From(rec, earlier, false, studyLocked: true));
+                return;
+            }
             Show(ResultsSummary.From(rec, scoreKeeper.Archive.AllExcept(path), HasSongs));
         }
 
@@ -282,6 +294,7 @@ namespace PianoGlass.Scoring
 
         private void OnSongs()
         {
+            if (StudyMode.SessionLocked) return;
             if (picker != null) picker.Open();
         }
 
