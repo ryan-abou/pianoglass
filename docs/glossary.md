@@ -17,7 +17,7 @@ project. Add a word the first time it comes up.
 - **branch**: a separate copy of the work where changes can be tried without touching the safe version. PianoGlass example: `drop-template-packages` holds the package removal until it passes on the headset, while `main` stays the version that works.
 - **build**: turning the Unity project into an app the headset can run. PianoGlass example: `.\build.ps1` makes the APK and takes about 6 to 12 minutes.
 - **calibration bias**: the steady extra shift the app adds after every fresh calibration, learned from how far you nudged the keys last time. PianoGlass example: on the Quest 3 it is about 14 mm toward you, because the touches always land that far from where your eye sees the keys.
-- **code freeze**: a stretch of time when nobody changes the app, so everyone gets the exact same version. PianoGlass example: version 0.3.0 is frozen from P1 to P5, so every study participant plays the same build.
+- **code freeze**: a stretch of time when nobody changes the app, so everyone gets the exact same version. PianoGlass example: version 0.3.0 is frozen from P1 to P8, so every study participant plays the same build.
 - **commit**: a saved snapshot of your changes with a short note saying what changed. PianoGlass example: "Remove unused template packages" is one commit.
 - **compiled out**: code left out of a build completely, as if it was never written, using `#if`. PianoGlass example: the test checklist panel and recording mode are compiled out of release builds, so a study participant can never open them.
 - **controller profile**: a setting that tells the app which kind of controller to expect and what its buttons are called. PianoGlass example: the Oculus Touch profile is on, and the Touch Plus profile (the Quest 3's controllers) is off.
@@ -60,10 +60,11 @@ project. Add a word the first time it comes up.
 - **.meta file**: a small file Unity keeps next to every asset, like a name tag that also holds its import settings. PianoGlass example: deleting `Assets/Readme.asset` also meant deleting `Assets/Readme.asset.meta`, or Unity would complain.
 - **occlusion**: a real thing hiding a virtual thing that is behind it. PianoGlass example: without it, a note slab draws on top of your hand even when your hand is in front.
 - **Okabe-Ito colours**: a set of eight colours picked so people with colour blindness can still tell them apart. PianoGlass example: the "Colour-blind safe" note colours use its yellow, sky blue and orange-red.
+- **p-value**: the chance of seeing a difference this big if the two things were really the same; under 0.05 is the usual bar for "real". PianoGlass example: with 8 players, Full Feedback against Display-Only can get under 0.05 if nearly everyone improves more with one.
 - **package**: a ready-made add-on that someone else wrote, so you don't have to. PianoGlass example: the Meta XR SDK is the package that lets the app talk to the Quest.
 - **packages-lock.json**: the receipt for the shopping list, showing exactly what Unity actually got, including the packages that other packages need. PianoGlass example: after removing two packages from `manifest.json`, Unity removed their 17 lines from this file by itself.
 - **partial class**: one class written across two or more files. PianoGlass example: `OverhaulPreview` keeps its tools in one file and the screen layouts in `OverhaulPreviewScreens.cs`.
-- **participant code**: a short label used instead of a name, so the data can't say who someone is. PianoGlass example: P1 to P5 for the testers, and P9 for Ryan's dry run.
+- **participant code**: a short label used instead of a name, so the data can't say who someone is. PianoGlass example: P1 to P8 for the testers, and P9 for Ryan's dry run.
 - **passthrough**: the headset's cameras showing you the real room, so virtual things can sit on top of it. PianoGlass example: you see your real piano through passthrough, in colour on the Quest 3 and black and white on the Quest 2.
 - **padding**: the empty space between a panel's edge and what is inside it. PianoGlass example: the setup panels keep 22 mm on every side, so Back sits as far from the bottom edge as from the left.
 - **Passthrough Camera API**: Meta's way for an app to see the headset's camera pictures of the room, after the player says yes to a popup. PianoGlass example: the glass uses it to blur and bend the room behind each menu, and to tell how bright that room is.
@@ -92,7 +93,8 @@ project. Add a word the first time it comes up.
 - **tick**: the small step of time a MIDI file counts in, a slice of one beat. PianoGlass example: the Minuet file uses 480 ticks per beat.
 - **tokens**: the named look settings (colours, sizes, glow) every panel reads from one place. PianoGlass example: `GlassTokens.asset` holds how dark the glass is, so a tuning round changes one file.
 - **track**: one strand of a MIDI file, usually one staff of the sheet music. PianoGlass example: the Minuet file has a "Right Hand" track and a "Left Hand" track.
-- **usability study**: watching real people use the app to see what is clear and what isn't. PianoGlass example: 5 people each try Full Feedback and Display-Only and fill in a survey after each.
+- **usability study**: watching real people use the app to see what is clear and what isn't. PianoGlass example: 8 people each try Full Feedback and Display-Only and fill in a survey after each.
 - **version number**: a label like 0.1.0 that grows with each release (big change, new feature, bug fix). PianoGlass example: the app is 0.1.0 in Unity's Player settings.
+- **Wilcoxon signed-rank test**: a test for small groups where each person tries both versions, comparing each person against themselves. PianoGlass example: each player's improvement with Full Feedback against their improvement with Display-Only.
 - **wireless adb**: adb over Wi-Fi instead of the cable, turned on with one cable plug-in. PianoGlass example: it frees the Quest's one USB-C port for the keyboard while the PC still pulls recordings off the headset.
 - **worktree**: a second folder holding another branch of the same repo, so two branches can be worked on at once. PianoGlass example: the controller fix was written in `wt-controller` while Unity ran tests on the stall fix in the main folder.
