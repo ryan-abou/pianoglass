@@ -242,14 +242,14 @@ The usability study has IRB approval (2026-12-01). Its rules, and how study mode
 session, are in `docs/study.md`. The paperwork (consent, packet,
 surveys, script, log sheet, flyer) is in `..\Docs\Study Packet\`, outside the repo on
 purpose because the forms carry names and contact details. Study data uses participant
-codes (P1-P5) only.
+codes (P1-P8) only. The study grew from 5 to 8 people on 2026-12-11 (`docs/study.md`).
 
 Next, in order: (1) a visual overhaul for the Quest 3 in its own chat, with preview
 pictures Ryan approves before anything goes on the headset, #10 Note color themes and
 #43 Tutorial for new players inside it; (2) #47 Study mode for the usability study;
 (3) a dry run as "P9" on a release build, which is also the release build frame rate
 reading; (4) freeze: version 0.3.0, tag `v0.3.0`, copy the APK to `Milestones/`, install nothing
-else until P5; (5) sessions P1-P5. The code is frozen only from P1 to P5.
+else until P8; (5) sessions P1-P8. The code is frozen only from P1 to P8.
 
 After a test round, pull `files/logs/` from the headset first (every build, release
 too since #38, saves its log there; a headset restart wipes most of logcat). Each song

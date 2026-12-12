@@ -3,7 +3,12 @@
 The study has IRB approval (2026-12-01). The paperwork (consent, packet,
 surveys, session script, log sheet, flyer) is in `..\Docs\Study Packet\`,
 outside the repo on purpose: the forms carry names. Data in the repo and on
-the headset uses participant codes only: P1 to P5, and P9 for Ryan's dry run.
+the headset uses participant codes only: P1 to P8, and P9 for Ryan's dry run.
+
+8 people, not 5 (decided 2026-12-11): with 8, each of the 4 orders below runs
+exactly twice, and the two versions can be compared with a Wilcoxon
+signed-rank test (with 5 it can never reach p < 0.05, even if everyone
+improves more with one version).
 
 Study mode (#47) was built on 2026-12-09 on the `study-mode` branch.
 
@@ -12,14 +17,14 @@ Study mode (#47) was built on 2026-12-09 on the `study-mode` branch.
 - **Two versions, each with its own song.** Full Feedback and Display-Only;
   Ode to Joy and the Minuet in G, bars 1-8, at **75% (90 BPM)**.
 - **Order** (version and song alternate). Code `P(n)` uses row `(n-1) % 4`,
-  so P5 repeats P1 and P9 (the dry run) is P1's order:
+  so P5 to P8 repeat P1 to P4 and P9 (the dry run) is P1's order:
 
   | Code | Block 1 | Block 2 |
   |---|---|---|
   | P1, P5, P9 | Full Feedback, Ode to Joy | Display-Only, Minuet in G |
-  | P2 | Display-Only, Ode to Joy | Full Feedback, Minuet in G |
-  | P3 | Full Feedback, Minuet in G | Display-Only, Ode to Joy |
-  | P4 | Display-Only, Minuet in G | Full Feedback, Ode to Joy |
+  | P2, P6 | Display-Only, Ode to Joy | Full Feedback, Minuet in G |
+  | P3, P7 | Full Feedback, Minuet in G | Display-Only, Ode to Joy |
+  | P4, P8 | Display-Only, Minuet in G | Full Feedback, Ode to Joy |
 
 - **Hands:** Ryan decides for each person (guide: both hands for "more than 3
   years"). Right after block 1's baseline he may move someone to both hands:
@@ -36,7 +41,7 @@ Study mode (#47) was built on 2026-12-09 on the `study-mode` branch.
 - **Baseline and final runs** look like Display-Only in both versions, and
   the player can't start, pause or restart them.
 - **15-minute headset time** is a comfort guide, not a hard stop.
-- **Code freeze** from P1 to P5: version 0.3.0, tag `v0.3.0`.
+- **Code freeze** from P1 to P8: version 0.3.0, tag `v0.3.0`.
 
 ## How study mode runs a session
 

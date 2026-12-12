@@ -40,7 +40,8 @@ namespace PianoGlass.Study
     /// version always goes second (block 2 always gains from warming up):
     /// P1 Full-Ode / Display-Minuet, P2 Display-Ode / Full-Minuet,
     /// P3 Full-Minuet / Display-Ode, P4 Display-Minuet / Full-Ode, and from
-    /// P5 on the same four rows again. P9 is Ryan's dry run, in P1's order.
+    /// P5 on the same four rows again, so P1-P8 run each order twice.
+    /// P9 is Ryan's dry run, in P1's order.
     /// </summary>
     public static class StudyPlan
     {

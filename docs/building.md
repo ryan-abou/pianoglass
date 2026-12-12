@@ -77,7 +77,7 @@ The plan from 2026-12-02 (tag each release `v` plus the version name):
 | 0.1.0 | everything through Batch J, the first GitHub release |
 | 0.2.0 | the visual overhaul |
 | 0.2.x | fixes after the overhaul, if any |
-| 0.3.0 | study mode: the study build, frozen from P1 to P5 |
+| 0.3.0 | study mode: the study build, frozen from P1 to P8 |
 | 1.0.0 | after the sessions and the final fix pass, the version judges see |
 
 Test rounds and development builds don't get a new number. Only a build someone
